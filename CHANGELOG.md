@@ -2,6 +2,10 @@
 
 Release notes for OpenCode V2, newest first.
 
+## VoidCode v2.1.2 — 2026-11-29
+
+- **Model icon colors.** Provider icons now use their original brand colors by default (DeepSeek blue, NVIDIA green, and the other bundled color marks) instead of rendering black inside `<img>` SVGs. Icons without a color asset and the new **Theme contrast** mode use a theme-aware white filter. Choose between **Original colors** and **Theme contrast** in Settings → Студия VoidCode → «Цвета иконок моделей».
+
 ## VoidCode v2.1.1 — 2026-11-29
 
 - **Maintenance release.** The Thinkdere portrait build from v2.1.0 with the version stamp updated. No functional changes.
