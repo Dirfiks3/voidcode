@@ -2,6 +2,10 @@
 
 Release notes for OpenCode V2, newest first.
 
+## VoidCode v2.1.0 — 2026-11-26
+
+- **Thinkdere portrait.** A quiet animated companion in the right inspector with reactive expressions, the active model, real context usage from the current session step, active-tool load for the current turn, and no speech.
+
 ## VoidCode v2.0.2 — 2026-11-26
 
 - **Inspector theme polish.** Inspector now follows the active theme in all themes (not only VoidCode), with AMOLED-friendly dark surfaces, liquid-glass blur/translucency, and smoother motion-blur appearance/tab transitions.
