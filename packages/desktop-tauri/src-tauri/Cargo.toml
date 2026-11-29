@@ -1,6 +1,6 @@
 [package]
 name = "voidcode-tauri"
-version = "2.1.0"
+version = "2.1.1"
 description = "VoidCode — Tauri v2 native desktop edition"
 authors = ["VoidCode"]
 edition = "2021"

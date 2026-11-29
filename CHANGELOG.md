@@ -2,6 +2,10 @@
 
 Release notes for OpenCode V2, newest first.
 
+## VoidCode v2.1.1 — 2026-11-29
+
+- **Maintenance release.** The Thinkdere portrait build from v2.1.0 with the version stamp updated. No functional changes.
+
 ## VoidCode v2.1.0 — 2026-11-26
 
 - **Thinkdere portrait.** A quiet animated companion in the right inspector with reactive expressions, the active model, real context usage from the current session step, active-tool load for the current turn, and no speech.
