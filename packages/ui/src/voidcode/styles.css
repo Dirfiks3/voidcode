@@ -551,6 +551,11 @@
   border-radius: 4px;
 }
 
+/* Monochrome marks use `currentColor`, which is always black inside an external <img>. */
+:root[data-theme="voidcode"] .voidcode-model-logo[data-tone="contrast"] {
+  filter: brightness(0) invert(1);
+}
+
 :root[data-theme="voidcode"] .voidcode-model-logo--fallback {
   align-items: center;
   justify-content: center;

@@ -7,7 +7,13 @@ import { useLanguage } from "@/runtime/i18n/language"
 import { createAppearanceSettingsController } from "@/settings/general/controllers"
 import { SettingsList } from "@/settings/list"
 import { SettingsRow } from "@/settings/row"
-import { useVoidcode, type VoidcodeAccent, type VoidcodeDensity, type VoidcodeSurface } from "./preferences"
+import {
+  useVoidcode,
+  type VoidcodeAccent,
+  type VoidcodeDensity,
+  type VoidcodeModelIconStyle,
+  type VoidcodeSurface,
+} from "./preferences"
 import { Slider } from "./slider"
 import "./settings.css"
 
@@ -26,6 +32,11 @@ const surfaces: { value: VoidcodeSurface; label: Parameters<ReturnType<typeof us
 const densities: { value: VoidcodeDensity; label: Parameters<ReturnType<typeof useLanguage>["t"]>[0] }[] = [
   { value: "standard", label: "voidcode.studio.row.density.standard" },
   { value: "compact", label: "voidcode.studio.row.density.compact" },
+]
+
+const modelIconStyles: { value: VoidcodeModelIconStyle; label: Parameters<ReturnType<typeof useLanguage>["t"]>[0] }[] = [
+  { value: "brand", label: "voidcode.studio.row.modelIcons.brand" },
+  { value: "contrast", label: "voidcode.studio.row.modelIcons.contrast" },
 ]
 
 export const SettingsCustomization: Component = () => {
@@ -174,6 +185,20 @@ export const SettingsCustomization: Component = () => {
                   onChange={(checked) => preferences.patch({ thinkdereEnabled: checked })}
                 />
               </div>
+            </SettingsRow>
+            <SettingsRow
+              title={language.t("voidcode.studio.row.modelIcons.title")}
+              description={language.t("voidcode.studio.row.modelIcons.description")}
+            >
+              <Select
+                options={modelIconStyles}
+                current={modelIconStyles.find((option) => option.value === preferences.state.modelIconStyle)}
+                placement="bottom-end"
+                gutter={6}
+                value={(option) => option.value}
+                label={(option) => language.t(option.label)}
+                onSelect={(option) => option && preferences.patch({ modelIconStyle: option.value })}
+              />
             </SettingsRow>
             <SettingsRow
               title={language.t("voidcode.studio.reset")}

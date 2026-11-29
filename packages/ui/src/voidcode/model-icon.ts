@@ -35,3 +35,36 @@ export function modelMonogram(providerID: string, modelID: string) {
   const value = providerID.replace(/^console-/, "") || modelID
   return (value[0] ?? "?").toUpperCase()
 }
+
+export type ModelIconStyle = "brand" | "contrast"
+
+// Only these resolved icons ship a `-color.svg` variant. The rest are monochrome `currentColor`
+// marks, which render black inside an <img> and need the theme-contrast filter instead.
+const BRAND_COLOR_ICONS = new Set([
+  "nvidia",
+  "minimax",
+  "gemini",
+  "qwen",
+  "deepseek",
+  "kimi",
+  "zhipu",
+  "mistral",
+  "meta",
+  "openrouter",
+  "doubao",
+  "volcengine",
+  "glmv",
+  "llamaindex",
+  "metaai",
+  "claudecode",
+  "geminicli",
+  "claude",
+])
+
+export function modelIconVariant(name: string, style: ModelIconStyle) {
+  const brand = style === "brand" && BRAND_COLOR_ICONS.has(name)
+  return {
+    src: `/model-icons/${name}${brand ? "-color" : ""}.svg`,
+    tone: brand ? "brand" : "contrast",
+  } as const
+}

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { resolveModelIcon } from "./model-icon"
+import { modelIconVariant, resolveModelIcon } from "./model-icon"
 
 const cases = [
   ["opencode", "big-pickle", undefined],
@@ -34,4 +34,24 @@ test("every resolved logo is bundled locally for air-gap use", async () => {
   for (const icon of icons) {
     expect(await Bun.file(new URL(`${icon}.svg`, directory)).exists()).toBe(true)
   }
+})
+
+test("brand style uses the original color assets where they exist", async () => {
+  const directory = new URL("../../../app/public/model-icons/", import.meta.url)
+
+  expect(modelIconVariant("deepseek", "brand")).toEqual({
+    src: "/model-icons/deepseek-color.svg",
+    tone: "brand",
+  })
+  expect(modelIconVariant("nvidia", "brand")).toEqual({
+    src: "/model-icons/nvidia-color.svg",
+    tone: "brand",
+  })
+  expect(await Bun.file(new URL("deepseek-color.svg", directory)).exists()).toBe(true)
+  expect(await Bun.file(new URL("nvidia-color.svg", directory)).exists()).toBe(true)
+})
+
+test("icons without a color asset and contrast style use the theme-contrast filter", () => {
+  expect(modelIconVariant("openai", "brand")).toEqual({ src: "/model-icons/openai.svg", tone: "contrast" })
+  expect(modelIconVariant("deepseek", "contrast")).toEqual({ src: "/model-icons/deepseek.svg", tone: "contrast" })
 })

@@ -1,5 +1,12 @@
-import { createMemo, Show, type Component } from "solid-js"
-import { modelMonogram, resolveModelIcon } from "./model-icon"
+import { createContext, createMemo, Show, useContext, type Component, type ParentProps } from "solid-js"
+import { modelIconVariant, modelMonogram, resolveModelIcon, type ModelIconStyle } from "./model-icon"
+
+const defaultStyle: ModelIconStyle = "brand"
+const ModelIconStyleContext = createContext<{ mode: () => ModelIconStyle }>({ mode: () => defaultStyle })
+
+export const ModelIconStyleProvider: Component<ParentProps<{ mode: ModelIconStyle }>> = (props) => (
+  <ModelIconStyleContext.Provider value={{ mode: () => props.mode }}>{props.children}</ModelIconStyleContext.Provider>
+)
 
 export const ModelLogo: Component<{
   providerID: string
@@ -7,12 +14,17 @@ export const ModelLogo: Component<{
   size?: number
   class?: string
 }> = (props) => {
+  const style = useContext(ModelIconStyleContext)
   const icon = createMemo(() => resolveModelIcon(props.providerID, props.modelID))
+  const variant = createMemo(() => {
+    const name = icon()
+    return name ? modelIconVariant(name, style.mode()) : undefined
+  })
   const dimension = () => props.size ?? 16
 
   return (
     <Show
-      when={icon()}
+      when={variant()}
       fallback={
         <span
           class={props.class ? `voidcode-model-logo voidcode-model-logo--fallback ${props.class}` : "voidcode-model-logo voidcode-model-logo--fallback"}
@@ -23,10 +35,11 @@ export const ModelLogo: Component<{
         </span>
       }
     >
-      {(name) => (
+      {(value) => (
         <img
           class={props.class ? `voidcode-model-logo ${props.class}` : "voidcode-model-logo"}
-          src={`/model-icons/${name()}.svg`}
+          data-tone={value().tone}
+          src={value().src}
           width={dimension()}
           height={dimension()}
           alt=""

@@ -1,9 +1,11 @@
+import { ModelIconStyleProvider, type ModelIconStyle } from "@opencode/ui/voidcode"
 import { createContext, createEffect, createSignal, useContext, type ParentProps } from "solid-js"
 import { createStore, produce } from "solid-js/store"
 
 export type VoidcodeAccent = "obsidian" | "antigravity" | "emerald" | "crimson"
 export type VoidcodeSurface = "amoled" | "graphite"
 export type VoidcodeDensity = "compact" | "standard"
+export type VoidcodeModelIconStyle = ModelIconStyle
 export type VoidcodeGreetingLanguage = "en" | "ru" | "es" | "fr" | "ja"
 export type VoidcodeLiquidPreset = "crystal" | "frosted" | "clear"
 export type VoidcodeWallpaper = "none" | "amoled" | "singularity" | "mesh" | "custom"
@@ -32,6 +34,7 @@ export type VoidcodePreferences = {
   customCss: string
   customCssEnabled: boolean
   thinkdereEnabled: boolean
+  modelIconStyle: VoidcodeModelIconStyle
 }
 
 export const VOIDCODE_PREFERENCES_KEY = "voidcode.preferences.v1"
@@ -60,6 +63,7 @@ export const defaultVoidcodePreferences: VoidcodePreferences = {
   customCss: "",
   customCssEnabled: false,
   thinkdereEnabled: true,
+  modelIconStyle: "brand",
 }
 
 function clamp(value: unknown, min: number, max: number, fallback: number) {
@@ -104,6 +108,7 @@ function read(): VoidcodePreferences {
       customCss: typeof value.customCss === "string" ? value.customCss : "",
       customCssEnabled: value.customCssEnabled === true,
       thinkdereEnabled: value.thinkdereEnabled === true,
+      modelIconStyle: oneOf(value.modelIconStyle, ["brand", "contrast"], "brand"),
     }
   } catch {
     return { ...defaultVoidcodePreferences }
@@ -346,6 +351,7 @@ export function VoidcodeProvider(props: ParentProps) {
       customCss: state.customCss,
       customCssEnabled: state.customCssEnabled,
       thinkdereEnabled: state.thinkdereEnabled,
+      modelIconStyle: state.modelIconStyle,
     }
     if (typeof localStorage !== "undefined") {
       try {
@@ -395,7 +401,11 @@ export function VoidcodeProvider(props: ParentProps) {
     },
   }
 
-  return <VoidcodeContext.Provider value={api}>{props.children}</VoidcodeContext.Provider>
+  return (
+    <VoidcodeContext.Provider value={api}>
+      <ModelIconStyleProvider mode={state.modelIconStyle}>{props.children}</ModelIconStyleProvider>
+    </VoidcodeContext.Provider>
+  )
 }
 
 export function useVoidcode() {
