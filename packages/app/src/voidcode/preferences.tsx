@@ -31,6 +31,7 @@ export type VoidcodePreferences = {
   wallpaperBlur: number
   customCss: string
   customCssEnabled: boolean
+  thinkdereEnabled: boolean
 }
 
 export const VOIDCODE_PREFERENCES_KEY = "voidcode.preferences.v1"
@@ -58,6 +59,7 @@ export const defaultVoidcodePreferences: VoidcodePreferences = {
   wallpaperBlur: 0,
   customCss: "",
   customCssEnabled: false,
+  thinkdereEnabled: true,
 }
 
 function clamp(value: unknown, min: number, max: number, fallback: number) {
@@ -101,6 +103,7 @@ function read(): VoidcodePreferences {
       wallpaperBlur: clamp(value.wallpaperBlur, 0, 32, defaultVoidcodePreferences.wallpaperBlur),
       customCss: typeof value.customCss === "string" ? value.customCss : "",
       customCssEnabled: value.customCssEnabled === true,
+      thinkdereEnabled: value.thinkdereEnabled === true,
     }
   } catch {
     return { ...defaultVoidcodePreferences }
@@ -342,6 +345,7 @@ export function VoidcodeProvider(props: ParentProps) {
       wallpaperBlur: state.wallpaperBlur,
       customCss: state.customCss,
       customCssEnabled: state.customCssEnabled,
+      thinkdereEnabled: state.thinkdereEnabled,
     }
     if (typeof localStorage !== "undefined") {
       try {

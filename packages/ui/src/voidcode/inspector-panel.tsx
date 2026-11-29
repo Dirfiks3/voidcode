@@ -10,6 +10,7 @@ export const InspectorPanel: Component<{
   active?: InspectorTab
   onChange?: (tab: InspectorTab) => void
   views: Record<InspectorTab, JSX.Element>
+  companion?: JSX.Element
   class?: string
 }> = (props) => {
   const i18n = useI18n()
@@ -34,6 +35,7 @@ export const InspectorPanel: Component<{
           {i18n.t("ui.voidcode.inspector.title")}
         </span>
       </div>
+      {props.companion}
       <div
         class="voidcode-inspector__tabs"
         role="tablist"

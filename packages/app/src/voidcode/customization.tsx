@@ -1,5 +1,6 @@
 import { Button } from "@opencode/ui/button"
 import { Select } from "@opencode/ui/select"
+import { Switch } from "@opencode/ui/switch"
 import { TextInput } from "@opencode/ui/text-input"
 import type { Component } from "solid-js"
 import { useLanguage } from "@/runtime/i18n/language"
@@ -162,6 +163,17 @@ export const SettingsCustomization: Component = () => {
                 display={`${preferences.state.chatFontSize}px`}
                 onChange={(chatFontSize) => preferences.patch({ chatFontSize })}
               />
+            </SettingsRow>
+            <SettingsRow
+              title={language.t("voidcode.studio.row.companion.title")}
+              description={language.t("voidcode.studio.row.companion.description")}
+            >
+              <div data-action="settings-companion-enabled">
+                <Switch
+                  checked={preferences.state.thinkdereEnabled}
+                  onChange={(checked) => preferences.patch({ thinkdereEnabled: checked })}
+                />
+              </div>
             </SettingsRow>
             <SettingsRow
               title={language.t("voidcode.studio.reset")}

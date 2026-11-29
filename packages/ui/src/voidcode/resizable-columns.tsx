@@ -79,6 +79,7 @@ export const ThreeColumnFrame: Component<{
 export const ResizableInspector: Component<{
   views: Record<InspectorTab, JSX.Element>
   visible: boolean
+  companion?: JSX.Element
   onVisibilityChange?: (visible: boolean) => void
   class?: string
 }> = (props) => {
@@ -107,7 +108,7 @@ export const ResizableInspector: Component<{
           />
         </div>
         <div data-voidcode-column style={{ width: `${state.width}px` }} class="h-full">
-          <InspectorPanel views={props.views} />
+          <InspectorPanel views={props.views} companion={props.companion} />
         </div>
       </div>
     </Show>

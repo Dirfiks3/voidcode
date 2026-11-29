@@ -13,6 +13,7 @@ import { useDeepLinks } from "@/shell/deep-links/deep-links"
 import { UploadToastHost } from "@/composer/attachments/uploads"
 import { useSettingsSurface } from "@/settings/surface"
 import { useSettings } from "@/settings/model"
+import { useVoidcode } from "@/voidcode/preferences"
 import { PluginServerCover } from "@/runtime/plugin/server-shell"
 import { PluginSlot } from "@/runtime/plugin/render"
 import { COMMAND_SEARCH_ID, useCommand } from "@/shell/commands/command"
@@ -33,6 +34,7 @@ import { useCurrentRoute } from "@/shell/state/layout"
 import { usePluginAttachment } from "@/runtime/plugin/attachment"
 import { usePluginHost } from "@/runtime/plugin/host"
 import { ArtifactsView, DiffsView, FilesView, PlanView } from "@/voidcode/inspector/view"
+import { ThinkdereWidget } from "@/voidcode/inspector/thinkdere"
 
 type SidebarPose = { closed: number; peek: number | undefined }
 
@@ -54,6 +56,7 @@ export default function Layout(props: ParentProps) {
   const platform = usePlatform()
   const settings = useSettingsSurface()
   const preferences = useSettings()
+  const voidcode = useVoidcode()
   const command = useCommand()
   const language = useLanguage()
   const dialog = useDialog()
@@ -442,6 +445,11 @@ export default function Layout(props: ParentProps) {
         <ResizableInspector
           views={inspectorViews}
           visible={state.inspectorVisible && !mobile()}
+          companion={
+            <Show when={voidcode.state.thinkdereEnabled && sessionID()}>
+              <ThinkdereWidget sessionID={sessionID} server={activeServer} />
+            </Show>
+          }
           onVisibilityChange={(visible) => setState("inspectorVisible", visible)}
         />
         <CollapsedSidebarToggle />

@@ -1,0 +1,146 @@
+/* Thinkdere portrait: an instrument in the right inspector, not a speaker and not a status banner. */
+.thinkdere {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 12px 12px;
+  padding: 12px;
+  border: 1px solid var(--border-weak-base);
+  border-radius: 16px;
+  background: var(--voidcode-card);
+  box-shadow: var(--voidcode-glass-shadow, none);
+  backdrop-filter: var(--voidcode-blur, blur(16px));
+  color: var(--text-strong);
+}
+
+.thinkdere__portrait {
+  display: block;
+  width: 140px;
+  height: 140px;
+  overflow: visible;
+  transform-origin: center;
+  animation: thinkdere-breathe 4.8s ease-in-out infinite;
+}
+
+.thinkdere__eyes,
+.thinkdere__eye,
+.thinkdere__hair-front,
+.thinkdere__ahoge {
+  transform-box: fill-box;
+}
+
+.thinkdere__eyes {
+  transform-origin: center;
+  animation: thinkdere-blink 4.8s ease-in-out infinite;
+}
+
+.thinkdere__eye {
+  transform-origin: center;
+  transition: transform 180ms ease;
+}
+
+.thinkdere__iris {
+  transition: filter 180ms ease;
+}
+
+.thinkdere__hair-front {
+  transform-origin: 50% 0%;
+  animation: thinkdere-sway 6s ease-in-out infinite;
+}
+
+.thinkdere__ahoge {
+  transform-origin: 30% 100%;
+  animation: thinkdere-sway 5.2s ease-in-out infinite reverse;
+}
+
+.thinkdere__blush {
+  opacity: 0.12;
+  transition: opacity 180ms ease;
+}
+
+.thinkdere[data-state="running"] .thinkdere__eye,
+.thinkdere[data-state="error"] .thinkdere__eye {
+  transform: scaleY(0.88);
+}
+
+.thinkdere[data-state="success"] .thinkdere__eye {
+  transform: scaleY(0.78);
+}
+
+.thinkdere[data-state="running"] .thinkdere__iris {
+  filter: brightness(1.15);
+}
+
+.thinkdere[data-state="error"] .thinkdere__blush {
+  opacity: 0.24;
+}
+
+.thinkdere__metrics {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  margin-top: 4px;
+  font-family: var(--v2-font-family-code);
+  font-size: 12px;
+  line-height: var(--line-height-compact);
+  font-variant-numeric: tabular-nums;
+}
+
+.thinkdere__metric {
+  min-width: 0;
+  color: var(--v2-text-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thinkdere__metric--model {
+  color: var(--text-strong);
+}
+
+@keyframes thinkdere-blink {
+  0%,
+  90%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  92% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes thinkdere-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.006);
+  }
+}
+
+@keyframes thinkdere-sway {
+  0%,
+  100% {
+    transform: rotate(-1deg);
+  }
+  50% {
+    transform: rotate(1deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinkdere__portrait,
+  .thinkdere__eyes,
+  .thinkdere__hair-front,
+  .thinkdere__ahoge {
+    animation: none;
+  }
+
+  .thinkdere__eye,
+  .thinkdere__iris,
+  .thinkdere__blush {
+    transition: none;
+  }
+}
