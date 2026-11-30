@@ -9,7 +9,6 @@ import {
   type Component,
 } from "solid-js"
 import { lastAssistantWithUsage } from "@opencode/client/solid"
-import { useModels } from "@/providers/models/models"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { ServerCtx } from "@/runtime/server/runtime"
 import { transition, type CompanionState } from "./companion-machine"
@@ -59,7 +58,6 @@ export const ThinkdereWidget: Component<{
   server: Accessor<ServerCtx | undefined>
 }> = (props) => {
   const language = useLanguage()
-  const models = useModels()
   const [state, setState] = createSignal<CompanionState>({ type: "idle" })
 
   const session = createMemo(() => {
@@ -99,8 +97,7 @@ export const ThinkdereWidget: Component<{
 
   const model = createMemo(() => {
     const ref = modelRef()
-    if (!ref) return null
-    return models.find({ providerID: ref.providerID, modelID: ref.id })?.name ?? modelLabel(providers(), ref)
+    return ref ? modelLabel(providers(), ref) : null
   })
 
   const context = createMemo(() => {
