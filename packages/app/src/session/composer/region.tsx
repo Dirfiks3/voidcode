@@ -2,6 +2,7 @@ import type { SessionUserActions } from "@opencode/session-ui/message"
 import type { ShellOutputInput } from "@opencode/client/promise"
 import { getFilename, sameDirectory } from "@opencode/util/path"
 import { useDialog } from "@opencode/ui/context/dialog"
+import { Icon } from "@opencode/ui/icon"
 import { isScrollKeyTarget, scrollKey, scrollKeyOwner } from "@opencode/ui/scroll-view"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import { useNavigate } from "@solidjs/router"
@@ -377,6 +378,7 @@ export function createActiveSessionRegion(input: {
   return {
     active,
     focused: () => !!promptRef?.contains(document.activeElement),
+    revert,
     drop: {
       active: () => active()?.drop.active() ?? false,
       input: () => active()?.drop.input(),
@@ -433,6 +435,7 @@ export function ActiveSessionComposerRegion(props: {
   screen: SessionScreen
   model: SessionComposerController
   suggestionBoundary: () => HTMLElement | undefined
+  revert: { undo: () => void | Promise<void>; canUndo: () => boolean }
 }) {
   const location = useWorkspaceLocation()
   const data = useData()
@@ -620,6 +623,17 @@ export function ActiveSessionComposerRegion(props: {
       above={
         <Show when={!missing() && !props.session.data.isChild()}>
           <SessionComposerLane>
+            <Show when={props.revert.canUndo()}>
+              <button
+                type="button"
+                data-composer-pill
+                data-component="undo-last-step-pill"
+                onClick={() => void props.revert.undo()}
+              >
+                <Icon name="arrow-left" size="small" class="text-v2-icon-icon-base" />
+                <span class="truncate">{language.t("command.session.undo")}</span>
+              </button>
+            </Show>
             <SessionActivityChips
               subagents={subagents()}
               shells={shells()}

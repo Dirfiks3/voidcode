@@ -75,8 +75,8 @@ export const dict = {
   "voidcode.studio.row.companion.description": "Показывать портрет в правом инспекторе с текущими метриками сеанса.",
   "voidcode.companion.title": "Портрет состояния Thinkdere",
   "voidcode.companion.model": "Модель {{model}}",
-  "voidcode.companion.load": "Нагрузка {{bar}} {{percent}}%",
-  "voidcode.companion.context": "Контекст {{percent}}%",
+  "voidcode.companion.load": "Нагрузка {{bar}} {{percent}}% · {{rate}}",
+  "voidcode.companion.context": "Контекст {{percent}}% · {{used}}/{{limit}}",
   "voidcode.studio.reset": "Сбросить настройки",
   "voidcode.privacy.title": "Защита данных VoidCode",
   "voidcode.privacy.description": "Решите, что остаётся на этом устройстве, а что никогда его не покидает.",
@@ -1761,4 +1761,6 @@ export const dict = {
   "usage.signedOut.body": "Подключите VoidCode Console, чтобы видеть бюджеты рабочего пространства и использование Go.",
   "usage.error": "Не удалось загрузить лимиты использования.",
   "usage.retry": "Повторить",
+  "prompt.context.gitDiff": "Текущий незакоммиченный git diff",
+  "prompt.context.errors": "Текущие ошибки и предупреждения LSP",
 }

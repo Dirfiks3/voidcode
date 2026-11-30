@@ -229,6 +229,18 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
   })
 
   const context = createMemo<ComposerSuggestion[]>(() => [
+    {
+      id: "virtual:git-diff",
+      kind: "reference" as const,
+      label: "@git-diff",
+      description: language.t("prompt.context.gitDiff"),
+    },
+    {
+      id: "virtual:errors",
+      kind: "reference" as const,
+      label: "@errors",
+      description: language.t("prompt.context.errors"),
+    },
     ...references(),
     ...skills().map((skill) => ({
       id: `skill:${skill.id}`,
@@ -471,6 +483,79 @@ export function createComposerModel(adapter: ComposerAdapter, options?: { queue?
       if (adapter.kind === "active-session") adapter.setEditor(editor)
     },
     onSuggestionSelect(item) {
+      if (item.id === "virtual:git-diff" || item.id === "virtual:errors") {
+        return () => {
+          const id = crypto.randomUUID?.() ?? Math.random().toString(36).slice(2)
+          const dir = sdk().directory
+          if (item.id === "virtual:git-diff") {
+            void serverSDK.api.vcs
+              .diff({ location: { directory: dir }, mode: "working" })
+              .then((out: any) => {
+                const files = out?.data ?? out ?? []
+                const text = Array.isArray(files)
+                  ? files
+                      .map((f: any) => {
+                        const header = `--- ${f.file ?? f.path ?? "unknown"}`
+                        const patch = typeof f.patch === "string" ? f.patch : ""
+                        return patch ? `${header}\n${patch}` : header
+                      })
+                      .join("\n\n")
+                  : ""
+                prompt.context.add({
+                  type: "note",
+                  origin: "system",
+                  label: "@git-diff",
+                  title: "git diff",
+                  icon: "file-diff",
+                  subject: text || "No uncommitted changes",
+                  comment: "",
+                  commentID: id,
+                })
+              })
+              .catch(() => {
+                prompt.context.add({
+                  type: "note",
+                  origin: "system",
+                  label: "@git-diff",
+                  title: "git diff",
+                  icon: "file-diff",
+                  subject: "Failed to load git diff",
+                  comment: "",
+                  commentID: id,
+                })
+              })
+            return
+          }
+
+          const sessionID = adapter.kind === "active-session" ? adapter.session().id : undefined
+          const messages = sessionID ? data.session.message.list(sessionID) ?? [] : []
+          const errs = messages
+            .flatMap((msg: any) => {
+              if (msg.type === "assistant" && msg.error?.message) return [`[assistant] ${msg.error.message}`]
+              if (msg.type === "shell" && msg.exit && msg.exit !== 0) {
+                const out = typeof msg.output === "string" ? msg.output.trim().slice(-4000) : ""
+                return [`[shell] ${msg.command ?? ""} (exit ${msg.exit})${out ? `\n${out}` : ""}`]
+              }
+              if (msg.type !== "assistant") return []
+              return (msg.content ?? []).flatMap((part: any) => {
+                if (part.type !== "tool" || part.state?.status !== "error") return []
+                const err = part.state?.error ?? "tool error"
+                return [`[tool:${part.name ?? "tool"}] ${err}`]
+              })
+            })
+            .slice(-20)
+          prompt.context.add({
+            type: "note",
+            origin: "system",
+            label: "@errors",
+            title: "errors",
+            icon: "warning",
+            subject: errs.join("\n\n") || "No recent errors detected",
+            comment: "",
+            commentID: id,
+          })
+        }
+      }
       if (item.kind !== "command") return
       const selected = slashCommands().find((entry) => entry.id === item.id)
 

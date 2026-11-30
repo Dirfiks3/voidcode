@@ -188,9 +188,11 @@ export function createComposerSubmit(input: ComposerSubmitInput) {
       if (input.adapter.kind !== "active-session") return
       // A send to this session that another composer made still waits on its gate. Nothing of it has reached the
       // server, so Stop cancels it, as this composer's own machine does for its own send, and interrupts nothing.
-      const pending = waiting.get(input.adapter.session().id)
+      const session = input.adapter.session()
+      const pending = waiting.get(session.id)
 
       if (pending?.size) return pending.forEach((gate) => gate.cancel())
+      statuses.delete(session.id)
       void input.adapter.interrupt()
 
       return

@@ -115,6 +115,8 @@ type Input = {
   setScrollRef: (element: HTMLDivElement | undefined) => void
   /** The rows' content changed height. */
   onContentResize: () => void
+  /** Whether the session is actively generating. */
+  busy?: Accessor<boolean>
   /** Height of the composer region floating over the timeline's bottom edge, where the timeline fades out. */
   bottomInset?: Accessor<number>
   /** Room the status line needs past the 36px lane, so it keeps its gap to the activity pill. */
@@ -1181,17 +1183,17 @@ export function createTimelineVirtualizer(input: Input) {
           class="absolute left-1/2 -translate-x-1/2 z-[60] pointer-events-none transition-[opacity,translate]"
           classList={{
             "opacity-100 translate-y-0 duration-150 ease-[cubic-bezier(.2,.8,.2,1)]":
-              input.scroll().overflow && input.scroll().jump,
+              input.scroll().overflow && !input.follow.following(),
             "opacity-0 translate-y-1 motion-reduce:translate-y-0 duration-[110ms] ease-[cubic-bezier(.4,0,1,1)]":
-              !input.scroll().overflow || !input.scroll().jump,
+              !input.scroll().overflow || input.follow.following(),
           }}
           style={{ bottom: `${bottomInset() + 32}px` }}
-          inert={!input.scroll().overflow || !input.scroll().jump}
+          inert={!input.scroll().overflow || input.follow.following()}
         >
           <button
             type="button"
             aria-label={language.t("session.messages.jumpToLatest")}
-            class="pointer-events-auto flex items-center justify-center w-8 h-7 px-2 py-1.5 rounded-lg border-none cursor-pointer text-v2-text-text-base backdrop-blur-[2px] hover:bg-[linear-gradient(var(--v2-overlay-simple-overlay-hover),var(--v2-overlay-simple-overlay-hover))] active:bg-[linear-gradient(var(--v2-overlay-simple-overlay-pressed),var(--v2-overlay-simple-overlay-pressed))]"
+            class="pointer-events-auto flex items-center gap-1.5 justify-center min-w-8 h-7 px-2.5 py-1.5 rounded-lg border-none cursor-pointer text-v2-text-text-base backdrop-blur-[2px] hover:bg-[linear-gradient(var(--v2-overlay-simple-overlay-hover),var(--v2-overlay-simple-overlay-hover))] active:bg-[linear-gradient(var(--v2-overlay-simple-overlay-pressed),var(--v2-overlay-simple-overlay-pressed))]"
             style={{
               "background-color": "color-mix(in srgb, var(--v2-background-bg-base) 92%, transparent)",
               "box-shadow": "var(--v2-elevation-raised), 0px 2px 8px var(--v2-background-bg-base)",
@@ -1210,6 +1212,11 @@ export function createTimelineVirtualizer(input: Input) {
                 stroke-linecap="square"
               />
             </svg>
+            <Show when={input.busy?.()}>
+              <span class="text-[11px] leading-none font-medium text-v2-text-text-muted whitespace-nowrap">
+                {language.t("session.messages.jumpToLatest")}
+              </span>
+            </Show>
           </button>
         </div>
         <Show when={input.showHeader()}>

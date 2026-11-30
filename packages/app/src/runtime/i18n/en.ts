@@ -81,8 +81,8 @@ export const dict = {
   "voidcode.studio.row.modelIcons.contrast": "Theme contrast",
   "voidcode.companion.title": "Thinkdere status portrait",
   "voidcode.companion.model": "Model {{model}}",
-  "voidcode.companion.load": "Load {{bar}} {{percent}}%",
-  "voidcode.companion.context": "Context {{percent}}%",
+  "voidcode.companion.load": "Load {{bar}} {{percent}}% · {{rate}}",
+  "voidcode.companion.context": "Context {{percent}}% · {{used}}/{{limit}}",
   "voidcode.studio.reset": "Reset to defaults",
   "voidcode.privacy.title": "Void Privacy Shield",
   "voidcode.privacy.description": "Decide what stays on this machine and what never leaves it.",
@@ -1722,6 +1722,8 @@ export const dict = {
   "usage.signedOut.body": "Connect VoidCode Console to see your workspace's budgets and Go usage.",
   "usage.error": "Usage limits couldn't be loaded.",
   "usage.retry": "Try again",
+  "prompt.context.gitDiff": "Current uncommitted git diff",
+  "prompt.context.errors": "Current LSP errors and warnings",
 }
 
 export default dict

@@ -222,6 +222,7 @@ function MessageTimelineView(
     focusComposer: props.focusComposer,
     setScrollRef: props.setScrollRef,
     onContentResize: props.onContentResize,
+    busy: () => sessionStatus().type === "busy",
     bottomInset: () => props.bottomInset ?? 0,
     // The status line's gap above it (--timeline-gap-* in timeline-next.css) past the old lane's 16px.
     tailExtra: () => ({ s: 0, m: 4, l: 16 })[laneSpacing() ?? "s"],

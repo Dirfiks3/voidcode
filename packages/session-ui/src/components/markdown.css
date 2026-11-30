@@ -1,4 +1,4 @@
-/* Matches the composer's session mention (packages/app/src/composer/editor/editor.css). */
+﻿/* Matches the composer's session mention (packages/app/src/composer/editor/editor.css). */
 .markdown-session-link {
   display: inline;
   padding: 0;
@@ -449,6 +449,16 @@
     pointer-events: auto;
   }
 
+  [data-slot="markdown-code-language"] {
+    font-family: var(--font-family-mono);
+    font-size: 11px;
+    line-height: 1;
+    color: var(--v2-text-text-muted);
+    padding: 0 6px;
+    user-select: none;
+    white-space: nowrap;
+  }
+
   [data-slot="markdown-code-actions"] {
     display: flex;
     gap: 2px;
@@ -670,3 +680,4 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+

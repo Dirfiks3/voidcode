@@ -12,7 +12,7 @@ import { lastAssistantWithUsage } from "@opencode/client/solid"
 import { useLanguage } from "@/runtime/i18n/language"
 import type { ServerCtx } from "@/runtime/server/runtime"
 import { transition, type CompanionState } from "./companion-machine"
-import { contextTelemetry, loadBar, loadPercent } from "./companion-metrics"
+import { contextTelemetry, formatTokens, generationRate, loadBar, loadPercent } from "./companion-metrics"
 import "./thinkdere.css"
 
 type Messages = ReturnType<ServerCtx["data"]["session"]["message"]["list"]>
@@ -106,6 +106,7 @@ export const ThinkdereWidget: Component<{
     return usage && limit ? contextTelemetry(usage.tokens, limit) : null
   })
   const load = createMemo(() => loadPercent(messages()))
+  const rate = createMemo(() => generationRate(messages()))
 
   let previousSession: string | undefined
 
@@ -395,10 +396,18 @@ export const ThinkdereWidget: Component<{
           {language.t("voidcode.companion.model", { model: model() ?? "—" })}
         </div>
         <div class="thinkdere__metric">
-          {language.t("voidcode.companion.load", { bar: bar(), percent: String(load()) })}
+          {language.t("voidcode.companion.load", {
+            bar: bar(),
+            percent: String(load()),
+            rate: rate() ? `${rate()} tok/s` : "—",
+          })}
         </div>
         <div class="thinkdere__metric">
-          {language.t("voidcode.companion.context", { percent: context() ? String(context()!.percent) : "—" })}
+          {language.t("voidcode.companion.context", {
+            percent: context() ? String(context()!.percent) : "—",
+            used: context() ? formatTokens(context()!.used) : "—",
+            limit: context() ? formatTokens(context()!.limit) : "—",
+          })}
         </div>
       </div>
     </section>

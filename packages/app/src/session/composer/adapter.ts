@@ -57,7 +57,11 @@ export function createActiveComposerAdapter(input: {
       server.api.session
         .interrupt({ sessionID: id, resume: true })
         .then(() => undefined)
-        .catch(() => undefined),
+        .catch(() => undefined)
+        .finally(() => {
+          // Safety unlock: don't leave UI stuck if interrupt event is missed or delayed.
+          if (data.session.status(id) === "running") data.session.setStatus(id, "idle")
+        }),
   }
 
   return adapter

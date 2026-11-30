@@ -274,6 +274,13 @@ function createWrapButton(wrapper: HTMLElement, labels: CodeLabels, wrapDefault:
 function appendCodeButtons(wrapper: HTMLElement, labels: CodeLabels, wrapDefault: () => boolean) {
   const toolbar = document.createElement("div")
   toolbar.setAttribute("data-slot", "markdown-code-toolbar")
+  const lang = wrapper.dataset.language?.trim()
+  if (lang && lang !== "text") {
+    const badge = document.createElement("span")
+    badge.setAttribute("data-slot", "markdown-code-language")
+    badge.textContent = lang
+    toolbar.append(badge)
+  }
   toolbar.append(createWrapButton(wrapper, labels, wrapDefault), createCopyButton(labels))
   wrapper.append(toolbar)
   codeOverflow()?.observe(wrapper)

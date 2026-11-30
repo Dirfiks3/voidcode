@@ -470,6 +470,7 @@ function SessionScreenContent(props: {
               screen={props.screen}
               model={model}
               suggestionBoundary={timeline.visible}
+              revert={composer.revert}
             />
           )}
         </Show>

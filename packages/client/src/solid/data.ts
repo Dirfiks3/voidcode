@@ -817,7 +817,44 @@ export function createData(config: CreateDataInput) {
     )
   }
 
+  const STREAM_FLUSH_MS = 24
+  let streamBuffer: Array<() => void> = []
+  let streamTimer: ReturnType<typeof setTimeout> | undefined
+
+  const flushStream = () => {
+    if (streamTimer) {
+      clearTimeout(streamTimer)
+      streamTimer = undefined
+    }
+    if (streamBuffer.length === 0) return
+    const items = streamBuffer
+    streamBuffer = []
+    batch(() => {
+      for (const fn of items) fn()
+    })
+  }
+
+  const queueStream = (fn: () => void) => {
+    streamBuffer.push(fn)
+    if (streamTimer) return
+    streamTimer = setTimeout(() => {
+      streamTimer = undefined
+      flushStream()
+    }, STREAM_FLUSH_MS)
+  }
+
+  onCleanup(flushStream)
+
   function handleEvent(event: OpenCodeEvent) {
+    if (
+      streamBuffer.length > 0 &&
+      event.type !== "session.text.delta" &&
+      event.type !== "session.tool.input.delta" &&
+      event.type !== "session.reasoning.delta"
+    ) {
+      flushStream()
+    }
+
     switch (event.type) {
       case "server.connected": {
         const updates = new Map<string, DataSessionStatus | undefined>()
@@ -1198,9 +1235,11 @@ export function createData(config: CreateDataInput) {
         })
         return
       case "session.text.delta":
-        message.editText(event.data.sessionID, event.data.assistantMessageID, (text) => {
-          text.text += event.data.delta
-        })
+        queueStream(() =>
+          message.editText(event.data.sessionID, event.data.assistantMessageID, (text) => {
+            text.text += event.data.delta
+          }),
+        )
         return
       case "session.text.ended":
         message.editText(event.data.sessionID, event.data.assistantMessageID, (text) => {
@@ -1219,9 +1258,11 @@ export function createData(config: CreateDataInput) {
         })
         return
       case "session.tool.input.delta":
-        message.editTool(event.data.sessionID, event.data.assistantMessageID, event.data.id, (tool) => {
-          if (tool.state.status === "streaming") tool.state.input += event.data.delta
-        })
+        queueStream(() =>
+          message.editTool(event.data.sessionID, event.data.assistantMessageID, event.data.id, (tool) => {
+            if (tool.state.status === "streaming") tool.state.input += event.data.delta
+          }),
+        )
         return
       case "session.tool.input.ended":
         message.editTool(event.data.sessionID, event.data.assistantMessageID, event.data.id, (tool) => {
@@ -1282,9 +1323,11 @@ export function createData(config: CreateDataInput) {
         })
         return
       case "session.reasoning.delta":
-        message.editReasoning(event.data.sessionID, event.data.assistantMessageID, (reasoning) => {
-          reasoning.text += event.data.delta
-        })
+        queueStream(() =>
+          message.editReasoning(event.data.sessionID, event.data.assistantMessageID, (reasoning) => {
+            reasoning.text += event.data.delta
+          }),
+        )
         return
       case "session.reasoning.ended":
         message.editReasoning(event.data.sessionID, event.data.assistantMessageID, (reasoning) => {
