@@ -2,6 +2,10 @@
 
 Release notes for OpenCode V2, newest first.
 
+## VoidCode v2.1.3 — 2026-11-30
+
+- **Critical fix.** Opening an existing session no longer crashes the inspector. The Thinkdere portrait resolved the model name through the route-level Models context, which is absent on session screens; it now reads the model from the session and the location provider catalog only.
+
 ## VoidCode v2.1.2 — 2026-11-29
 
 - **Model icon colors.** Provider icons now use their original brand colors by default (DeepSeek blue, NVIDIA green, and the other bundled color marks) instead of rendering black inside `<img>` SVGs. Icons without a color asset and the new **Theme contrast** mode use a theme-aware white filter. Choose between **Original colors** and **Theme contrast** in Settings → Студия VoidCode → «Цвета иконок моделей».

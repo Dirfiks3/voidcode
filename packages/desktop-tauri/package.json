@@ -1,7 +1,7 @@
 {
   "name": "@voidcode/desktop-tauri",
   "private": true,
-  "version": "2.1.2",
+  "version": "2.1.3",
   "type": "module",
   "scripts": {
     "build:frontend": "bun run script/copy-frontend.mjs",
