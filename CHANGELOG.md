@@ -2,6 +2,16 @@
 
 Release notes for OpenCode V2, newest first.
 
+## VoidCode v2.1.4 — 2026-11-30
+
+- **Streaming performance.** Session text, reasoning, and tool-input deltas are buffered and flushed in ~24ms batches to reduce UI freezes during large generations while preserving event order.
+- **Smart auto-scroll.** Manual scroll-up during generation no longer fights the timeline; a floating "Jump to latest" pill appears while detached and restores follow when you return to bottom.
+- **Interrupt reliability.** Stop/Esc clears optimistic prompt state and force-unlocks a stuck running session if an interrupt event is delayed or missed.
+- **Thinkdere telemetry.** The companion now shows real context consumption (`used/limit`, %) from the latest assistant usage/model limit and live generation load (`tok/s`, tool activity) instead of an abstract placeholder.
+- **Undo last step.** Added a visible "Undo last step" action in the composer lane, wired to the existing session revert/snapshot flow.
+- **Smart `@` mentions.** Composer autocomplete adds `@git-diff` (current uncommitted working diff) and `@errors` (recent session errors: assistant/tool failures and shell exits) as injectable context notes.
+- **Code block polish.** Markdown code blocks show a language badge and keep horizontal overflow contained; tables remain scrollable without breaking layout.
+
 ## VoidCode v2.1.3 — 2026-11-30
 
 - **Critical fix.** Opening an existing session no longer crashes the inspector. The Thinkdere portrait resolved the model name through the route-level Models context, which is absent on session screens; it now reads the model from the session and the location provider catalog only.
