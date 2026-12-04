@@ -27,7 +27,11 @@ pub fn pty_spawn(app: AppHandle, state: tauri::State<'_, PtyState>, id: String, 
         })
         .map_err(|error| error.to_string())?;
 
+    #[cfg(windows)]
     let shell = std::env::var("COMSPEC").unwrap_or_else(|_| "powershell.exe".into());
+    #[cfg(not(windows))]
+    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
+
     let command = CommandBuilder::new(&shell);
     let child = pty.slave.spawn_command(command).map_err(|error| error.to_string())?;
     let mut reader = pty.master.try_clone_reader().map_err(|error| error.to_string())?;

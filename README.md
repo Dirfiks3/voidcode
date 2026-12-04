@@ -6,18 +6,20 @@
   <p><strong>A local-first AI coding environment.</strong> One desktop app, one embedded CLI, no runtime to install.</p>
   <p>
     <img alt="Windows" src="https://img.shields.io/badge/Windows-x64-0078D6?style=flat-square&logo=windows">
+    <img alt="Linux" src="https://img.shields.io/badge/Linux-x64-FCC624?style=flat-square&logo=linux&logoColor=black">
     <img alt="License" src="https://img.shields.io/badge/license-MIT-8c7cff?style=flat-square">
-    <img alt="Version" src="https://img.shields.io/badge/version-2.1.4-8c7cff?style=flat-square">
+    <img alt="Version" src="https://img.shields.io/badge/version-2.1.5-8c7cff?style=flat-square">
   </p>
 </div>
 
-VoidCode is a focused rebuild of the OpenCode desktop experience: a dark, distraction-free workspace for talking to AI about code, inspecting changes, and keeping everything on your machine. The Windows installer ships with the CLI/server compiled into a standalone executable, so a clean PC can run it with a double-click.
+VoidCode is a focused rebuild of the OpenCode desktop experience: a dark, distraction-free workspace for talking to AI about code, inspecting changes, and keeping everything on your machine. Every desktop package ships with the CLI/server compiled into a standalone executable, so a clean machine can run it without installing a runtime.
 
 ## Highlights
 
-- **Tauri v2 + Rust shell** — native desktop wrapper instead of Electron, with a much smaller Windows installer (~150 MB).
-- **Self-contained Windows build** — no Bun, Node.js, dev server, or batch files required.
-- **Embedded CLI** — `opencode-cli.exe` is auto-started invisibly from app resources on a free loopback port and stopped when VoidCode exits.
+- **Tauri v2 + Rust shell** — native desktop wrapper instead of Electron, with a much smaller installer (~150 MB).
+- **Self-contained builds** — no Bun, Node.js, dev server, or batch files required.
+- **Linux packages** — portable AppImage plus native `.deb` and `.rpm` packages for x64 distributions.
+- **Embedded CLI** — `opencode-cli` is auto-started invisibly from app resources on a free loopback port and stopped when VoidCode exits.
 - **Liquid Glass** — saturation, inset highlights, volume shadows, wallpaper-aware blur, and native window translucency.
 - **Wallpapers** — Pure AMOLED, Obsidian Singularity, Cyber Mesh Grid, or your own image with dimming and blur.
 - **VoidCode Studio** — live theme preview, OpenCode JSON theme import/export, instant custom CSS with a kill switch, and shortcut editing.
@@ -35,19 +37,23 @@ Captured from the packaged Windows build.
 
 ## Download
 
-Grab the v2.1.4 installer from the [GitHub release](https://github.com/Dirfiks3/voidcode/releases/tag/v2.1.4):
+Grab the v2.1.5 Linux packages from the [GitHub release](https://github.com/Dirfiks3/voidcode/releases/tag/v2.1.5):
 
 | Platform | File |
 | --- | --- |
-| Windows x64 | `voidcode-setup-tauri-win-x64.exe` |
+| Linux x64 (portable) | `VoidCode_2.1.5_amd64.AppImage` |
+| Debian / Ubuntu x64 | `VoidCode_2.1.5_amd64.deb` |
+| Fedora / openSUSE x64 | `VoidCode-2.1.5-1.x86_64.rpm` |
 
-Run it, then launch **VoidCode** from the Start menu. The background service starts automatically.
+The Windows installer remains available from the [v2.1.4 release](https://github.com/Dirfiks3/voidcode/releases/tag/v2.1.4) (`voidcode-setup-tauri-win-x64.exe`).
+
+On Windows, run the installer and launch **VoidCode** from the Start menu. On Linux, install the `.deb` or `.rpm`, or make the AppImage executable and run it. The background service starts automatically in every case.
 
 ## What is inside
 
 - Tauri v2 + Rust native desktop shell
 - SolidJS renderer (VoidCode UI)
-- Standalone Bun-compiled Windows CLI, version `2.4.1`
+- Standalone Bun-compiled CLI, version `2.4.1`
 - Local loopback sidecar bridge bound to `127.0.0.1`
 - Native window vibrancy, dialogs, clipboard, notifications, and PTY integrations
 
@@ -68,7 +74,9 @@ bun run typecheck:tsc
 bun test src             # in packages/desktop
 ```
 
-Build the standalone CLI, frontend, and Tauri NSIS installer:
+Build the standalone CLI, frontend, and Tauri installer for the current platform.
+
+Windows x64 (NSIS installer):
 
 ```bash
 cd packages/cli
@@ -84,9 +92,28 @@ VITE_OPENCODE_SERVER_MODE=none bun run build
 
 cd ../desktop-tauri
 bun run script/copy-frontend.mjs
-cd src-tauri
-cargo tauri build --bundles nsis
+bun run tauri build --bundles nsis
 ```
+
+Linux x64 (AppImage, deb and rpm):
+
+```bash
+cd packages/cli
+OPENCODE_TARGET=linux-x64-baseline OPENCODE_CHANNEL=latest OPENCODE_VERSION=2.4.1 \
+  bun run script/build.ts --skip-install
+
+cp dist/cli-linux-x64-baseline/bin/opencode \
+  ../desktop-tauri/src-tauri/binaries/opencode-cli-x86_64-unknown-linux-gnu
+
+cd ../app
+VITE_OPENCODE_SERVER_MODE=none bun run build
+
+cd ../desktop-tauri
+bun run script/copy-frontend.mjs
+bun run tauri build --bundles appimage,deb,rpm
+```
+
+The Linux build needs the Tauri system dependencies (`webkit2gtk-4.1`, `gtk3`, `librsvg`, `patchelf`, `rpm-build`). On Fedora: `sudo dnf install webkit2gtk4.1-devel gtk3-devel librsvg2-devel patchelf rpm-build`.
 
 ## Credits
 

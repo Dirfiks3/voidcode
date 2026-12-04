@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "VoidCode",
-  "version": "2.1.4",
+  "version": "2.1.5",
   "identifier": "ai.opencode.desktop",
+  "mainBinaryName": "voidcode",
   "build": {
     "beforeBuildCommand": "bun run script/copy-frontend.mjs",
     "frontendDist": "../frontend"
@@ -15,11 +16,19 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": ["nsis", "appimage", "deb", "rpm"],
+    "category": "DeveloperTool",
+    "shortDescription": "Local-first AI coding desktop",
+    "longDescription": "VoidCode is a local-first AI coding environment. One desktop app, one embedded CLI, no runtime to install.",
+    "copyright": "MIT",
+    "publisher": "VoidCode",
+    "homepage": "https://github.com/Dirfiks3/voidcode",
+    "license": "MIT",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/256x256.png",
+      "icons/512x512.png",
       "icons/icon.ico"
     ],
     "externalBin": ["binaries/opencode-cli"],
