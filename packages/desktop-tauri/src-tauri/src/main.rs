@@ -102,7 +102,14 @@ fn main() {
             std::thread::spawn(move || {
                 let _ready = sidecar::wait_healthy(&url, std::time::Duration::from_secs(10));
                 if let Some(win) = app_handle.get_webview_window("main") {
-                    let _ = win.navigate("http://tauri.localhost/".parse().unwrap());
+                    // Windows serves the app from http://tauri.localhost, while Linux and macOS use
+                    // tauri://localhost. Keep the current scheme and host and only switch to the app root.
+                    if let Ok(mut target) = win.url() {
+                        target.set_path("/");
+                        target.set_query(None);
+                        target.set_fragment(None);
+                        let _ = win.navigate(target);
+                    }
                 }
             });
 
