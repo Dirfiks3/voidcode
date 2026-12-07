@@ -282,6 +282,19 @@ export const { use: useFile, provider: FileProvider } = createSimpleContext({
       return waiter.promise
     }
 
+    // Writes the file, then rereads it so open tabs show the server's copy.
+    const save = async (input: string, content: string) => {
+      const file = path.normalize(input)
+
+      if (!file) return
+      await serverSDK.api.experimental.file.write({
+        path: path.absolute(file) ? getFilename(file) : file,
+        location: { directory: path.absolute(file) ? getDirectory(file) : scope() },
+        payload: new TextEncoder().encode(content),
+      })
+      await load(file, { force: true, silent: true })
+    }
+
     // Lists the parent directory instead of reading the file, so checking a path a message names transfers no content.
     const exists = (input: string) => {
       const file = path.normalize(input)
@@ -405,6 +418,7 @@ export const { use: useFile, provider: FileProvider } = createSimpleContext({
       get,
       notFound: (input: string) => selectFileMissing(fileEntry(path.normalize(input))),
       load,
+      write: save,
       watch,
       unwatch,
       exists,

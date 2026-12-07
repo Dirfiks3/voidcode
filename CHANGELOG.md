@@ -2,6 +2,20 @@
 
 Release notes for OpenCode V2, newest first.
 
+## VoidCode v2.2.0 — 2026-12-07
+
+The largest VoidCode release so far: a built-in code editor, a rewritten inspector that stays responsive on very long sessions, an automatic performance mode for low-end hardware, and a slimmed-down native desktop built entirely on Tauri.
+
+- **Built-in code editor.** File artifacts now open in a real CodeMirror editor with syntax highlighting, line numbers, folding, bracket matching, multi-cursor and search. Edits can be written back to the workspace, and the language is detected from the file path.
+- **IDE workspace.** A new lazy-loaded IDE panel lists the session workspace on demand, opens files beside the chat, and keeps the chat untouched. The file tree loads in small batches only when a panel is visible, so opening a session no longer scans the whole repository.
+- **Inspector rebuilt for scale.** Message parsing is cached per message id with a cheap revision token and reused across the artifacts, diffs, steps and checkpoints tabs. Checkpoint scanning is capped at the recent window, diffs reuse unchanged objects so rows do not rebuild, and file filtering is deferred instead of blocking typing.
+- **Automatic low-power mode.** On machines with four or fewer cores or 4 GB of RAM or less, VoidCode disables decorative blur, glass backdrop filters, looping shimmer/skeleton/spinner animations and heavy shadows, and streams tokens in slower, cheaper batches. Nothing has to be configured; strong machines keep the full effect set.
+- **Smooth streaming.** Markdown re-projection is throttled adaptively (24 ms normally, 48 ms on low-end CPUs), per-word enter animations are off in low-power mode, and the timeline virtualizer measures in batched frames.
+- **Glass without the cost.** Opaque glass surfaces no longer run a full-surface backdrop blur, scrollbar thumbs lost their blur, and the scroll-to-bottom control dropped its backdrop filter.
+- **Thinkdere stays light.** Context and load metrics are derived from the last 50 messages, the portrait keeps a static face at rest, and the companion no longer runs ambient breathing animations.
+- **Native desktop.** The Tauri build disables WebKitGTK's DMABUF renderer and transparency on Linux to stop GPU-driver flicker, and ships self-contained Linux (RPM, DEB, AppImage) and Windows installers with the CLI bundled.
+- **Cleanup.** The old Electron desktop package is removed in favor of Tauri, release notes and localization strings were refreshed, and credentials and shell layout handling were tightened.
+
 ## VoidCode v2.1.4 — 2026-11-30
 
 - **Streaming performance.** Session text, reasoning, and tool-input deltas are buffered and flushed in ~24ms batches to reduce UI freezes during large generations while preserving event order.

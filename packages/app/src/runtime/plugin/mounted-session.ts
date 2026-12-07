@@ -123,6 +123,7 @@ export function createMountedSession(session: SessionModel) {
 
       return file.load(path, options)
     },
+    write: file.write,
     unwatch: file.unwatch,
     exists: file.exists,
     search: (query, options) =>

@@ -56,7 +56,6 @@ bun run dev:site
 - `packages/cli`: command-line entrypoint and service lifecycle
 - `packages/tui`: terminal interface
 - `packages/app`: shared web interface
-- `packages/desktop`: Electron desktop application
 - `packages/plugin`: plugin API
 
 ### Verification

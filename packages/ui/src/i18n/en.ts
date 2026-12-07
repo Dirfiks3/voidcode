@@ -12,6 +12,7 @@ const source = {
   "ui.voidcode.inspector.diffs": "Diffs",
   "ui.voidcode.inspector.plan": "Plan",
   "ui.voidcode.inspector.files": "Files",
+  "ui.voidcode.inspector.checkpoints": "Checkpoints",
   "ui.voidcode.inspector.title": "Inspector",
   "ui.voidcode.quick.session": "Start a new session",
   "ui.voidcode.quick.session.description": "Open a clean workspace and begin.",

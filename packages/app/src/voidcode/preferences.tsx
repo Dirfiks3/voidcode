@@ -34,6 +34,7 @@ export type VoidcodePreferences = {
   customCss: string
   customCssEnabled: boolean
   thinkdereEnabled: boolean
+  ideMode: boolean
   modelIconStyle: VoidcodeModelIconStyle
 }
 
@@ -63,6 +64,7 @@ export const defaultVoidcodePreferences: VoidcodePreferences = {
   customCss: "",
   customCssEnabled: false,
   thinkdereEnabled: true,
+  ideMode: false,
   modelIconStyle: "brand",
 }
 
@@ -108,6 +110,7 @@ function read(): VoidcodePreferences {
       customCss: typeof value.customCss === "string" ? value.customCss : "",
       customCssEnabled: value.customCssEnabled === true,
       thinkdereEnabled: value.thinkdereEnabled === true,
+      ideMode: value.ideMode === true || localStorage.getItem("voidcode.ideMode") === "true",
       modelIconStyle: oneOf(value.modelIconStyle, ["brand", "contrast"], "brand"),
     }
   } catch {
@@ -201,17 +204,17 @@ const wallpapers: Record<Exclude<VoidcodeWallpaper, "none" | "custom">, string> 
 
 const presets: Record<VoidcodeLiquidPreset, { filter: string; shadow: string; border: string }> = {
   crystal: {
-    filter: "blur(36px) saturate(210%)",
+    filter: "blur(12px) saturate(160%)",
     shadow: "inset 0 1px 1px rgba(255,255,255,0.26), inset 0 -1px 1px rgba(255,255,255,0.05), 0 20px 50px rgba(0,0,0,0.72)",
     border: "rgba(255,255,255,0.14)",
   },
   frosted: {
-    filter: "blur(40px) saturate(170%)",
+    filter: "blur(12px) saturate(160%)",
     shadow: "inset 0 1px 1px rgba(255,255,255,0.2), inset 0 -1px 1px rgba(255,255,255,0.05), 0 24px 60px rgba(0,0,0,0.78)",
     border: "rgba(255,255,255,0.12)",
   },
   clear: {
-    filter: "blur(18px) saturate(230%)",
+    filter: "blur(10px) saturate(180%)",
     shadow: "inset 0 1px 1px rgba(255,255,255,0.22), inset 0 -1px 1px rgba(255,255,255,0.07), 0 12px 32px rgba(0,0,0,0.48)",
     border: "rgba(255,255,255,0.18)",
   },
@@ -240,6 +243,12 @@ function applyRoot(state: VoidcodePreferences) {
   root.dataset.voidcodeAgentCapsules = String(state.motionBlur)
   root.dataset.voidcodeWallpaper = state.wallpaper
   root.dataset.voidcodePreset = state.liquidPreset
+
+  // Old Celerons and other low-end machines cannot re-rasterize a blur or a looping animation on every frame. The
+  // decorative effects follow the hardware so nobody has to find a setting before the app becomes usable.
+  const hardware = globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined
+  const lowPower = (hardware?.hardwareConcurrency ?? 8) <= 4 || (hardware?.deviceMemory ?? 8) <= 4
+  root.dataset.voidcodePerf = lowPower ? "low" : "high"
 
   const amoled = state.surface === "amoled"
   // Both surfaces stay on the Pure AMOLED ramp; graphite differs only in its raised cards and theme overrides.
@@ -274,11 +283,13 @@ function applyRoot(state: VoidcodePreferences) {
   root.style.setProperty("--voidcode-glass-border", preset.border)
   root.style.setProperty(
     "--voidcode-glass-transition",
-    state.motionBlur ? "transform 420ms cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 420ms cubic-bezier(0.22, 1, 0.36, 1)" : "none",
+    state.motionBlur && !lowPower
+      ? "transform 420ms cubic-bezier(0.22, 1, 0.36, 1), backdrop-filter 420ms cubic-bezier(0.22, 1, 0.36, 1)"
+      : "none",
   )
   root.style.setProperty("--voidcode-wallpaper-image", wallpaperImage(state))
   root.style.setProperty("--voidcode-wallpaper-dim", String(state.wallpaperDim / 100))
-  root.style.setProperty("--voidcode-wallpaper-blur", `blur(${state.wallpaperBlur}px)`)
+  root.style.setProperty("--voidcode-wallpaper-blur", lowPower ? "blur(0px)" : `blur(${state.wallpaperBlur}px)`)
 }
 
 function applyCustomCss(state: VoidcodePreferences) {
@@ -351,6 +362,7 @@ export function VoidcodeProvider(props: ParentProps) {
       customCss: state.customCss,
       customCssEnabled: state.customCssEnabled,
       thinkdereEnabled: state.thinkdereEnabled,
+      ideMode: state.ideMode,
       modelIconStyle: state.modelIconStyle,
     }
     if (typeof localStorage !== "undefined") {

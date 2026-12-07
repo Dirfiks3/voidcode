@@ -12,6 +12,7 @@ export const dict = {
   "ui.voidcode.inspector.diffs": "Изменения",
   "ui.voidcode.inspector.plan": "План",
   "ui.voidcode.inspector.files": "Файлы",
+  "ui.voidcode.inspector.checkpoints": "Чекпоинты",
   "ui.voidcode.inspector.title": "Инспектор",
   "ui.voidcode.quick.session": "Начать новый сеанс",
   "ui.voidcode.quick.session.description": "Откройте чистое рабочее пространство и начните работу.",

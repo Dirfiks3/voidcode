@@ -80,18 +80,27 @@ export const ThinkdereWidget: Component<{
     return current.server.data.session.message.list(current.id) ?? []
   })
 
+  // The widget only reports the live tail; scanning the whole transcript on every token was needless work.
+  const recent = createMemo(() => {
+    const list = messages()
+    return list.length > 50 ? list.slice(-50) : list
+  })
+
   const status = createMemo(() => {
     const current = session()
     if (!current) return "idle" as const
     return current.server.data.session.status(current.id) ?? "idle"
   })
 
-  const modelRef = createMemo(() => {
-    const list = messages()
-    const message =
-      lastAssistantWithUsage(list, session()?.info?.revert?.messageID) ??
-      list.findLast((item) => item.type === "assistant")
+  const usage = createMemo(() => {
+    const list = recent()
+    const boundary = session()?.info?.revert?.messageID
+    // A boundary outside the tail lies before every message in it, so the tail can be read without one.
+    return lastAssistantWithUsage(list, boundary && list.some((item) => item.id === boundary) ? boundary : undefined)
+  })
 
+  const modelRef = createMemo(() => {
+    const message = usage() ?? recent().findLast((item) => item.type === "assistant")
     return session()?.info?.model ?? (message && "model" in message ? message.model : undefined)
   })
 
@@ -101,19 +110,19 @@ export const ThinkdereWidget: Component<{
   })
 
   const context = createMemo(() => {
-    const usage = lastAssistantWithUsage(messages(), session()?.info?.revert?.messageID)
-    const limit = usage && findModel(providers(), usage.model.providerID, usage.model.id)?.limit?.context
-    return usage && limit ? contextTelemetry(usage.tokens, limit) : null
+    const step = usage()
+    const limit = step && findModel(providers(), step.model.providerID, step.model.id)?.limit?.context
+    return step && limit ? contextTelemetry(step.tokens, limit) : null
   })
-  const load = createMemo(() => loadPercent(messages()))
-  const rate = createMemo(() => generationRate(messages()))
+  const load = createMemo(() => loadPercent(recent()))
+  const rate = createMemo(() => generationRate(recent()))
 
   let previousSession: string | undefined
 
   createEffect(() => {
     const sessionID = props.sessionID()
     const running = status() === "running"
-    const failed = hasError(messages())
+    const failed = hasError(recent())
     const reset = sessionID !== previousSession
 
     previousSession = sessionID

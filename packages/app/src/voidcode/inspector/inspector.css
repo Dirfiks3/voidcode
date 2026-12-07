@@ -1,8 +1,19 @@
+/* The inspector substrate is a ~90% opaque gradient, so its backdrop blur mostly re-filters the same pixels on every
+   repaint. Dropping the filter keeps the glass look and removes a full-panel blur from the compositor. */
+:root[data-theme="voidcode"]:not([data-voidcode-glass="false"]) .voidcode-inspector[data-voidcode-glass] {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* Wider rhythm between the four Inspector tabs so adjacent labels never touch. */
 :root[data-theme="voidcode"] .voidcode-inspector .voidcode-inspector__tabs {
   gap: 8px;
   padding: 8px 12px;
   margin-inline: 12px;
+  /* Nested backdrop filters inside the panel are costly; a slightly denser substrate reads the same. */
+  background: color-mix(in oklab, var(--surface-base) 88%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 :root[data-theme="voidcode"] .voidcode-inspector .voidcode-inspector__indicator {
@@ -45,4 +56,67 @@
 .voidcode-inspector__action:focus-visible {
   outline: 2px solid var(--accent-base, var(--border-interactive-focus));
   outline-offset: 2px;
+}
+
+.voidcode-ide-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.voidcode-ide-layout .voidcode-ide-tree {
+  min-height: 0;
+}
+
+.voidcode-ide-layout .voidcode-ide-editor {
+  min-height: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.voidcode-ide-textarea {
+  width: 100%;
+  min-height: 260px;
+  flex: 1;
+  resize: vertical;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-weak-base);
+  background: color-mix(in srgb, var(--surface-base) 88%, transparent);
+  color: var(--text-base);
+  padding: 10px 12px;
+  font-family: var(--font-family-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.55;
+  outline: none;
+}
+
+.voidcode-ide-textarea:focus-visible {
+  outline: 2px solid var(--accent-base, var(--border-interactive-focus));
+  outline-offset: 1px;
+}
+
+.voidcode-inspector__row[data-active="true"] {
+  background: color-mix(in srgb, var(--surface-base-hover) 92%, transparent);
+  color: var(--text-strong);
+}
+
+@media (min-width: 1200px) {
+  .voidcode-ide-layout {
+    display: grid;
+    grid-template-columns: minmax(180px, 0.9fr) minmax(0, 1.5fr);
+    align-items: start;
+  }
+  .voidcode-ide-layout .voidcode-ide-tree {
+    max-height: 60vh;
+    overflow: auto;
+    padding-right: 4px;
+  }
+  .voidcode-ide-layout .voidcode-ide-editor {
+    min-width: 0;
+  }
+  .voidcode-ide-textarea {
+    min-height: 46vh;
+  }
 }

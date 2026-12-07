@@ -57,4 +57,13 @@ export default {
   "search.failed": "Не удалось выполнить поиск файлов",
   "search.timeout": "Сервер слишком долго не отвечал",
   "search.offline": "Сервер недоступен",
+  "edit.edit": "Редактировать файл",
+  "edit.save": "Сохранить файл",
+  "edit.saved": "Сохранено",
+  "edit.done": "Завершить редактирование",
+  "edit.saving": "Сохранение…",
+  "edit.unsaved": "Несохранённые изменения",
+  "edit.changedOnDisk": "Файл изменился на диске.",
+  "edit.reload": "Перезагрузить",
+  "edit.saveFailed": "Не удалось сохранить файл.",
 }

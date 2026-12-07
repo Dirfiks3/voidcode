@@ -681,3 +681,8 @@
   text-underline-offset: 2px;
 }
 
+
+/* Live token animation multiplies into thousands of concurrent opacity tweens on a long answer. */
+:root[data-voidcode-perf="low"] [data-component="markdown"] :is([data-markdown-word], code)[data-markdown-enter] {
+  animation: none;
+}

@@ -1,4 +1,4 @@
-import { For, Show, createMemo, createSignal, type Accessor } from "solid-js"
+import { For, Show, createDeferred, createMemo, createSignal, type Accessor } from "solid-js"
 import { createStore } from "solid-js/store"
 import type { SessionMessageInfo } from "@opencode/client/promise"
 import { Icon } from "@opencode/ui/icon"
@@ -9,13 +9,20 @@ import { sessionTodos } from "@/session/composer/todos"
 import { showToast } from "@/shell/notifications/toast"
 import {
   buildFileTree,
+  combineArtifacts,
+  combineDiffs,
+  combineSteps,
   filterTree,
-  flattenTree,
-  parseAgentSteps,
-  parseArtifacts,
-  parseDiffs,
+  MAX_SCAN,
+  MAX_STEPS_SCAN,
+  messageArtifacts,
+  messageDiffs,
+  messageSteps,
+  recentMessages,
   type AgentStep,
   type Artifact,
+  type FileDiff,
+  type FileNode,
 } from "./model"
 import "./inspector.css"
 
@@ -24,6 +31,56 @@ export type InspectorViewProps = {
   files: Accessor<string[]>
   readFile: (path: string) => Promise<string | undefined>
   openFile: (path: string) => void
+  writeFile?: (path: string, content: string) => Promise<boolean>
+  ideOpen?: Accessor<boolean>
+  onOpenIde?: () => void
+}
+
+/** A cheap change token for one message, covering every field the inspector parses. */
+function messageRevision(message: SessionMessageInfo) {
+  if (message.type !== "assistant") return message.type
+
+  const content = message.content.map((part) => {
+    if (part.type !== "tool") return `${part.type}:${part.text.length}`
+    const input = part.state.input
+    const size = typeof input === "string" ? input.length : Object.keys(input).length
+    return `${part.name}:${part.state.status}:${size}`
+  })
+
+  return [
+    message.time.created,
+    message.time.completed ?? "",
+    message.snapshot?.start ?? "",
+    message.snapshot?.end ?? "",
+    content.join("|"),
+  ].join("~")
+}
+
+/**
+ * Parses each message at most once per revision and keeps the result under its id. Streaming touches only the last
+ * message, so the other entries stay cached; entries outside the window are dropped to keep the cache bounded.
+ */
+function messageParts<T>(limit: number, derive: (message: SessionMessageInfo) => T) {
+  const cache = new Map<string, { revision: string; value: T }>()
+
+  return (messages: readonly SessionMessageInfo[]) => {
+    const window = recentMessages(messages, limit)
+    const live = new Set<string>()
+
+    const values = window.map((message) => {
+      live.add(message.id)
+      const revision = messageRevision(message)
+      const cached = cache.get(message.id)
+      if (cached?.revision === revision) return cached.value
+
+      const value = derive(message)
+      cache.set(message.id, { revision, value })
+      return value
+    })
+
+    for (const id of cache.keys()) if (!live.has(id)) cache.delete(id)
+    return values
+  }
 }
 
 function downloadText(name: string, content: string) {
@@ -71,7 +128,8 @@ function InspectorActions(props: { artifact: Artifact; openFile?: () => void }) 
 
 export function ArtifactsView(props: InspectorViewProps) {
   const language = useLanguage()
-  const artifacts = createMemo(() => parseArtifacts(props.messages()))
+  const parts = messageParts(MAX_SCAN, messageArtifacts)
+  const artifacts = createMemo(() => combineArtifacts(parts(props.messages())))
 
   return (
     <Show when={artifacts().length > 0} fallback={<p>{language.t("voidcode.inspector.empty.artifacts")}</p>}>
@@ -85,7 +143,7 @@ export function ArtifactsView(props: InspectorViewProps) {
             <Show when={artifact.path}>
               {(path) => <div class="truncate text-[12px] text-v2-text-text-faint">{path()}</div>}
             </Show>
-            <pre class="voidcode-inspector__preview">{artifact.content.slice(0, 2000)}</pre>
+            <pre class="voidcode-inspector__preview">{artifact.content.slice(0, 1200)}</pre>
             <InspectorActions artifact={artifact} openFile={artifact.path ? () => props.openFile(artifact.path!) : undefined} />
           </article>
         )}
@@ -124,8 +182,9 @@ function AgentStepCapsule(props: { step: AgentStep }) {
 
 export function PlanView(props: InspectorViewProps) {
   const language = useLanguage()
-  const todos = createMemo(() => sessionTodos(props.messages()))
-  const steps = createMemo(() => parseAgentSteps(props.messages()))
+  const todos = createMemo(() => sessionTodos(recentMessages(props.messages(), MAX_SCAN)))
+  const parts = messageParts(MAX_STEPS_SCAN, messageSteps)
+  const steps = createMemo(() => combineSteps(parts(props.messages())))
   const done = createMemo(() => todos().filter((todo) => todo.status === "completed" || todo.status === "cancelled").length)
   const [expanded, setExpanded] = createSignal<number>()
 
@@ -181,7 +240,8 @@ export function PlanView(props: InspectorViewProps) {
 
 export function DiffsView(props: InspectorViewProps) {
   const language = useLanguage()
-  const diffs = createMemo(() => parseDiffs(props.messages()))
+  const parts = messageParts(MAX_SCAN, messageDiffs)
+  const diffs = createMemo<FileDiff[]>((previous) => combineDiffs(parts(props.messages()), previous), [])
   const [open, setOpen] = createStore<Record<string, boolean>>({})
 
   return (
@@ -209,7 +269,7 @@ export function DiffsView(props: InspectorViewProps) {
             </button>
             <Show when={open[diff.path]}>
               <pre class="voidcode-inspector__preview">
-                <For each={diff.patch.split("\n")}>
+                <For each={diff.patch.split("\n").slice(0, 160)}>
                   {(line) => (
                     <div
                       classList={{
@@ -234,20 +294,123 @@ export function DiffsView(props: InspectorViewProps) {
   )
 }
 
-export function FilesView(props: InspectorViewProps) {
-  const language = useLanguage()
-  const [query, setQuery] = createSignal("")
-  const [preview, setPreview] = createSignal<{ path: string; content: string }>()
-  const tree = createMemo(() => filterTree(buildFileTree(props.files()), query()))
-  const count = createMemo(() => flattenTree(props.files().length ? buildFileTree(props.files()) : []).filter((node) => !node.directory).length)
+type Checkpoint = { id: string; time?: number; files: string[]; snapshot?: string }
 
-  const select = async (path: string) => {
-    const content = await props.readFile(path)
-    if (content !== undefined) setPreview({ path, content })
+const MAX_CHECKPOINT_SCAN = 50
+const MAX_CHECKPOINTS = 80
+
+function checkpointOf(message: SessionMessageInfo): Checkpoint | undefined {
+  if (message.type !== "assistant") return undefined
+  const snapshot = message.snapshot
+  if (!snapshot?.end && !snapshot?.start) return undefined
+  return {
+    id: message.id,
+    time: message.time.created,
+    files: snapshot.files ? [...snapshot.files] : [],
+    snapshot: snapshot.end ?? snapshot.start,
   }
+}
+
+export function CheckpointsView(props: InspectorViewProps) {
+  const language = useLanguage()
+  const parts = messageParts(MAX_CHECKPOINT_SCAN, checkpointOf)
+  const checkpoints = createMemo(() =>
+    parts(props.messages())
+      .flatMap((checkpoint) => (checkpoint ? [checkpoint] : []))
+      .reverse()
+      .slice(0, MAX_CHECKPOINTS),
+  )
 
   return (
     <>
+      <Show
+        when={checkpoints().length > 0}
+        fallback={<p>{language.t("voidcode.inspector.empty.checkpoints")}</p>}
+      >
+        <div class="voidcode-inspector__list">
+          <For each={checkpoints()}>
+            {(cp) => (
+              <article class="voidcode-inspector__card">
+                <div class="flex min-w-0 items-center justify-between gap-2">
+                  <span class="min-w-0 truncate text-[12px] text-v2-text-text-muted">
+                    {cp.time ? new Date(cp.time).toLocaleString() : cp.id}
+                  </span>
+                  <Show when={cp.snapshot}>
+                    <span class="shrink-0 font-mono text-[11px] text-v2-text-text-faint">{cp.snapshot?.slice(0, 8)}</span>
+                  </Show>
+                </div>
+                <Show when={cp.files.length > 0}>
+                  <div class="mt-2 flex flex-col gap-1">
+                    <For each={cp.files.slice(0, 12)}>
+                      {(f) => (
+                        <button type="button" class="voidcode-inspector__row w-full" onClick={() => props.openFile(f)}>
+                          <Icon name="file" />
+                          <span class="min-w-0 flex-1 truncate text-start text-[13px] leading-[var(--line-height-compact)]">{f}</span>
+                        </button>
+                      )}
+                    </For>
+                    <Show when={cp.files.length > 12}>
+                      <span class="text-[11px] text-v2-text-text-faint">+{cp.files.length - 12}</span>
+                    </Show>
+                  </div>
+                </Show>
+              </article>
+            )}
+          </For>
+        </div>
+      </Show>
+    </>
+  )
+}
+
+function visibleFiles(files: readonly string[]) {
+  return files.filter((path) => path !== ".git" && !path.startsWith(".git/"))
+}
+
+function countFiles(nodes: readonly FileNode[]): number {
+  let total = 0
+  for (const node of nodes) {
+    if (node.directory) total += countFiles(node.children)
+    else total += 1
+  }
+  return total
+}
+
+export function FilesView(props: InspectorViewProps) {
+  const language = useLanguage()
+  const [query, setQuery] = createSignal("")
+  const [open, setOpen] = createStore<Record<string, boolean>>({})
+  const [limit, setLimit] = createSignal(200)
+  // The tree is built once per file list; typing only re-filters the cached tree, and only after the browser is idle.
+  const fullTree = createMemo(() => buildFileTree(visibleFiles(props.files())))
+  const deferredQuery = createDeferred(query, { timeoutMs: 120 })
+  const searching = createMemo(() => deferredQuery().trim().length > 0)
+  const filtered = createMemo(() => filterTree(fullTree(), deferredQuery()))
+  const count = createMemo(() => countFiles(fullTree()))
+  const tree = createMemo(() => filtered().slice(0, limit()))
+  const more = createMemo(() => Math.max(0, filtered().length - tree().length))
+
+  const openIde = () => {
+    if (props.onOpenIde) {
+      props.onOpenIde()
+      return
+    }
+    localStorage.setItem("voidcode.ideMode", "true")
+    window.dispatchEvent(new CustomEvent("voidcode:ide", { detail: { open: true } }))
+  }
+
+  const toggle = (path: string) => setOpen(path, !open[path])
+
+  return (
+    <>
+      <Show when={!props.ideOpen?.()}>
+        <div class="mb-2 flex items-center gap-2">
+          <button type="button" class="voidcode-inspector__action" onClick={openIde}>
+            <Icon name="code" />
+            {language.t("voidcode.ide.open")}
+          </button>
+        </div>
+      </Show>
       <TextInput
         value={query()}
         placeholder={language.t("voidcode.inspector.search")}
@@ -259,52 +422,53 @@ export function FilesView(props: InspectorViewProps) {
       </p>
       <Show when={tree().length > 0} fallback={<p>{language.t("voidcode.inspector.empty.files")}</p>}>
         <For each={tree()}>
-          {(node) => (
-            <FileRow node={node} depth={0} onSelect={select} />
-          )}
+          {(node) => <FileRow node={node} depth={0} open={open} searching={searching()} onToggle={toggle} onSelect={(path) => props.openFile(path)} />}
         </For>
-      </Show>
-      <Show when={preview()}>
-        {(value) => (
-          <article class="voidcode-inspector__card mt-3">
-            <div class="mb-2 flex items-center justify-between gap-2">
-              <span class="min-w-0 truncate font-medium">{value().path}</span>
-              <button
-                type="button"
-                class="voidcode-inspector__action"
-                onClick={() => props.openFile(value().path)}
-              >
-                <Icon name="filetree" />
-                {language.t("voidcode.inspector.open")}
-              </button>
-            </div>
-            <pre class="voidcode-inspector__preview">{value().content.slice(0, 4000)}</pre>
-          </article>
-        )}
+        <Show when={more() > 0}>
+          <button type="button" class="voidcode-inspector__action mt-2" onClick={() => setLimit((n) => n + 200)}>
+            +{more()}
+          </button>
+        </Show>
       </Show>
     </>
   )
 }
 
 function FileRow(props: {
-  node: ReturnType<typeof flattenTree>[number]
+  node: FileNode
   depth: number
+  active?: string
+  open: Record<string, boolean>
+  searching: boolean
+  onToggle: (path: string) => void
   onSelect: (path: string) => void
 }) {
+  const expanded = () => props.searching || !!props.open[props.node.path]
   return (
     <>
       <button
         type="button"
         class="voidcode-inspector__row w-full"
+        data-active={props.active === props.node.path ? "true" : undefined}
         style={{ "padding-inline-start": `${8 + props.depth * 16}px` }}
-        onClick={() => !props.node.directory && void props.onSelect(props.node.path)}
+        onClick={() => {
+          if (props.node.directory) {
+            props.onToggle(props.node.path)
+            return
+          }
+          void props.onSelect(props.node.path)
+        }}
       >
-        <Icon name={props.node.directory ? "folder" : "file"} />
+        <Icon name={props.node.directory ? (expanded() ? "folder-open" : "folder") : "file"} />
         <span class="min-w-0 flex-1 truncate text-start text-[13px] leading-[var(--line-height-compact)]">
           {props.node.name}
         </span>
       </button>
-      <For each={props.node.children}>{(child) => <FileRow node={child} depth={props.depth + 1} onSelect={props.onSelect} />}</For>
+      <Show when={props.node.directory && expanded()}>
+        <For each={props.node.children}>
+          {(child) => <FileRow node={child} depth={props.depth + 1} active={props.active} open={props.open} searching={props.searching} onToggle={props.onToggle} onSelect={props.onSelect} />}
+        </For>
+      </Show>
     </>
   )
 }

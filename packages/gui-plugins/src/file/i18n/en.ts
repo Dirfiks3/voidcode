@@ -60,4 +60,13 @@ export default {
   "comment.send": "Send comment",
   "comment.steer": "Steer comment",
   "comment.queue": "Queue comment",
+  "edit.edit": "Edit file",
+  "edit.save": "Save file",
+  "edit.saved": "Saved",
+  "edit.done": "Stop editing",
+  "edit.saving": "Saving…",
+  "edit.unsaved": "Unsaved changes",
+  "edit.changedOnDisk": "This file changed on disk.",
+  "edit.reload": "Reload",
+  "edit.saveFailed": "Couldn't save the file.",
 }

@@ -1,4 +1,4 @@
-import { createMemo, createResource, Show, startTransition, Suspense, type JSX, type ParentProps } from "solid-js"
+import { createMemo, createResource, lazy, onCleanup, Show, startTransition, Suspense, type JSX, type ParentProps } from "solid-js"
 import { createStore } from "solid-js/store"
 import { createMediaQuery } from "@solid-primitives/media"
 import { ResizeHandle } from "@opencode/ui/resize-handle"
@@ -33,7 +33,8 @@ import { windowDragEnabled } from "@/session/header/drag-area"
 import { useCurrentRoute } from "@/shell/state/layout"
 import { usePluginAttachment } from "@/runtime/plugin/attachment"
 import { usePluginHost } from "@/runtime/plugin/host"
-import { ArtifactsView, DiffsView, FilesView, PlanView } from "@/voidcode/inspector/view"
+import { ArtifactsView, CheckpointsView, DiffsView, FilesView, PlanView } from "@/voidcode/inspector/view"
+const IdeWorkspace = lazy(() => import("@/voidcode/ide/workspace").then((m) => ({ default: m.IdeWorkspace })))
 import { ThinkdereWidget } from "@/voidcode/inspector/thinkdere"
 
 type SidebarPose = { closed: number; peek: number | undefined }
@@ -82,30 +83,86 @@ export default function Layout(props: ParentProps) {
     const data = activeServer()?.data
     return id && data ? data.session.message.list(id) : []
   })
-  const directory = createMemo(() => {
+  const [state, setState] = createStore<{
+    tabsWidth: number
+    inspectorVisible: boolean
+    inspectorTab: InspectorTab
+    ideOpen: boolean
+    tabsMount: HTMLElement | undefined
+    tabsAside: HTMLElement | undefined
+    tabsPanel: HTMLElement | undefined
+  }>({
+    tabsWidth: initialSidebarWidth(),
+    inspectorVisible: localStorage.getItem("voidcode.inspector.visible") !== "false",
+    inspectorTab: "diffs",
+    ideOpen: false,
+    tabsMount: undefined,
+    tabsAside: undefined,
+    tabsPanel: undefined,
+  })
+  const sessionLocation = createMemo(() => {
     const id = sessionID()
-    return id ? activeServer()?.data.session.get(id)?.location.directory : undefined
+    return id ? activeServer()?.data.session.get(id)?.location : undefined
   })
-  const [workspaceFiles] = createResource(directory, async (dir) => {
-    const sdk = activeServer()?.sdk
-    if (!sdk) return []
-    const files: string[] = []
-    const visit = async (relative: string, depth: number): Promise<void> => {
-      if (depth < 0 || files.length >= 600) return
-      const result = await sdk.api.file.list({ path: relative, location: { directory: dir } })
-      for (const entry of result.data) {
-        if (entry.type === "directory") await visit(entry.path, depth - 1)
-        else files.push(entry.path)
-        if (files.length >= 600) return
+  const directory = createMemo(() => sessionLocation()?.directory)
+  const [workspaceFiles] = createResource(
+    () => {
+      const loc = sessionLocation()
+      const sdk = activeServer()?.sdk
+      const dir = loc?.directory
+      if (!dir || !sdk) return undefined
+      // Load files only when the user can actually see them (inspector/IDE), to avoid session-entry lag.
+      if (!state.inspectorVisible && !state.ideOpen) return undefined
+      return `${dir}\n1`
+    },
+    async (key) => {
+      const sdk = activeServer()?.sdk
+      const dir = sessionLocation()?.directory
+      if (!sdk || !dir) return []
+      const deep = key.endsWith("\n1")
+      const location = { directory: dir }
+      const limit = deep ? 300 : 120
+      const out: string[] = []
+
+      const list = async (path: string) => {
+        const result = await sdk.api.file.list({ path, location }).catch(() => undefined)
+        const data = Array.isArray(result?.data) ? result.data : []
+        return data
       }
-    }
-    try {
-      await visit(".", 4)
-    } catch {
-      // A workspace without file access still shows the other inspector tabs.
-    }
-    return files
-  })
+
+      const root = await list(".")
+      const dirs: string[] = []
+      for (const entry of root) {
+        if (entry.type === "directory") {
+          if (entry.path === ".git" || entry.path.endsWith("/.git") || entry.path.startsWith(".git/")) continue
+          dirs.push(entry.path)
+          continue
+        }
+        out.push(entry.path)
+        if (out.length >= limit) return out
+      }
+
+      if (!deep) return out
+
+      // Load one level of subdirs in small batches to keep it responsive.
+      const queue = dirs.slice(0, 24)
+      const batch = 4
+      for (let i = 0; i < queue.length; i += batch) {
+        if (out.length >= limit) break
+        const chunk = queue.slice(i, i + batch)
+        const results = await Promise.all(chunk.map((item) => list(item)))
+        for (const items of results) {
+          for (const entry of items) {
+            if (entry.type === "directory") continue
+            out.push(entry.path)
+            if (out.length >= limit) return out
+          }
+        }
+      }
+
+      return out
+    },
+  )
   const files = createMemo(() => workspaceFiles() ?? [])
   const readFile = async (path: string) => {
     const sdk = activeServer()?.sdk
@@ -122,25 +179,37 @@ export default function Layout(props: ParentProps) {
     pluginHost.links.open({ href: path, exact: true, background: true, session: attachment.current() })
   }
 
+  const writeFile = async (path: string, content: string) => {
+    const sdk = activeServer()?.sdk
+    const dir = directory()
+    if (!sdk || !dir) return false
+    try {
+      await sdk.api.experimental.file.write({
+        path,
+        location: { directory: dir },
+        payload: new TextEncoder().encode(content),
+      })
+      return true
+    } catch {
+      return false
+    }
+  }
+
   createTipToasts()
 
   useDeepLinks()
 
-  const [state, setState] = createStore<{
-    tabsWidth: number
-    inspectorVisible: boolean
-    inspectorTab: InspectorTab
-    tabsMount: HTMLElement | undefined
-    tabsAside: HTMLElement | undefined
-    tabsPanel: HTMLElement | undefined
-  }>({
-    tabsWidth: initialSidebarWidth(),
-    inspectorVisible: localStorage.getItem("voidcode.inspector.visible") !== "false",
-    inspectorTab: "diffs",
-    tabsMount: undefined,
-    tabsAside: undefined,
-    tabsPanel: undefined,
-  })
+  const onIdeEvent = (event: Event) => {
+    const detail = (event as CustomEvent<{ open?: boolean }>).detail
+    if (!detail || typeof detail.open !== "boolean") return
+    setIdeOpen(detail.open)
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("voidcode:ide", onIdeEvent)
+    onCleanup(() => window.removeEventListener("voidcode:ide", onIdeEvent))
+  }
+
+
 
   const verticalTabs = () => preferences.appearance.tabLayout() !== "horizontal" && !mobile()
 
@@ -153,6 +222,11 @@ export default function Layout(props: ParentProps) {
     const visible = !state.inspectorVisible
     setState("inspectorVisible", visible)
     localStorage.setItem("voidcode.inspector.visible", String(visible))
+  }
+
+  const setIdeOpen = (open: boolean) => {
+    setState("ideOpen", open)
+    localStorage.setItem("voidcode.ideMode", String(open))
   }
 
   // How far closed the docked sidebar is, and how far in its peek has it, undefined while it isn't peeking.
@@ -307,7 +381,20 @@ export default function Layout(props: ParentProps) {
       return <PlanView messages={messages} files={files} readFile={readFile} openFile={openFile} />
     },
     get files() {
-      return <FilesView messages={messages} files={files} readFile={readFile} openFile={openFile} />
+      return (
+        <FilesView
+          messages={messages}
+          files={files}
+          readFile={readFile}
+          openFile={openFile}
+          writeFile={writeFile}
+          ideOpen={() => state.ideOpen}
+          onOpenIde={() => setIdeOpen(true)}
+        />
+      )
+    },
+    get checkpoints() {
+      return <CheckpointsView messages={messages} files={files} readFile={readFile} openFile={openFile} />
     },
   } satisfies Record<InspectorTab, JSX.Element>
 
@@ -425,7 +512,7 @@ export default function Layout(props: ParentProps) {
         </Show>
         {/* Size containment collapses percentage-height descendants in WebKit. */}
         <main
-          class="flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"
+          class="relative flex-1 min-h-0 min-w-0 overflow-x-hidden flex flex-col items-start contain-content"
           style={{
             "padding-top": bottomTitlebar() ? "env(safe-area-inset-top, 0px)" : "0px",
             // A docked composer touch bar takes over the safe area.
@@ -441,6 +528,16 @@ export default function Layout(props: ParentProps) {
           <PluginServerCover>
             <Suspense>{props.children}</Suspense>
           </PluginServerCover>
+          <Show when={state.ideOpen}>
+            <Suspense fallback={<div class="absolute inset-0 z-30 flex items-center justify-center bg-v2-background-bg-deep text-v2-text-text-muted">{language.t("common.loading")}</div>}>
+              <IdeWorkspace
+                files={files}
+                readFile={readFile}
+                writeFile={writeFile}
+                onClose={() => setIdeOpen(false)}
+              />
+            </Suspense>
+          </Show>
         </main>
         <ResizableInspector
           views={inspectorViews}

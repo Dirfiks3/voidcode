@@ -38,6 +38,17 @@ describe("parseArtifacts", () => {
 
     expect(artifacts.map((item) => item.kind)).toEqual(["report", "svg"])
   })
+
+  test("merges per-message parses in transcript order", () => {
+    const artifacts = parseArtifacts([
+      message([tool("write", { path: "src/a.ts", content: "first" })]),
+      message([{ type: "text", text: "```ts\nsecond\n```" }, tool("write", { path: "src/a.ts", content: "later" })]),
+    ])
+
+    // Files follow code blocks across the whole window, and the first write to a path keeps its content.
+    expect(artifacts.map((item) => item.id)).toEqual(["file:src/a.ts", "block:msg1:0"])
+    expect(artifacts[0]?.content).toBe("first")
+  })
 })
 
 describe("parseDiffs", () => {

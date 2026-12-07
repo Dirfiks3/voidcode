@@ -80,6 +80,14 @@ export default function ArtifactView(props: {
   content: FileContent
   cacheKey?: string
   source: JSX.Element
+  editor?: JSX.Element
+  editing?: boolean
+  dirty?: boolean
+  saving?: boolean
+  canEdit?: boolean
+  onEdit?: () => void
+  onDone?: () => void
+  onSave?: () => void
 }) {
   const ctx = usePlugin()
   const locale = ctx.locale
@@ -181,48 +189,64 @@ export default function ArtifactView(props: {
         onModeChange={fixedMode() ? undefined : (mode) => dispatchViewer({ type: "mode.changed", mode })}
         meta={meta()}
         html={kind() === "html"}
+        canEdit={props.canEdit}
+        editing={props.editing}
+        dirty={props.dirty}
+        saving={props.saving}
+        onEdit={props.onEdit}
+        onDone={props.onDone}
+        onSave={props.onSave}
       />
-      <Show when={mode() === "preview"} fallback={props.source}>
-        <Switch
-          fallback={
-            <ArtifactBinary
-              path={props.path}
-              size={size()}
-              reason={selectArtifactReason(viewerState(), props.content)}
-            />
-          }
-        >
-          <Match when={kind() === "image" || kind() === "svg"}>
-            <ArtifactImage path={props.path} content={props.content} {...media} />
-          </Match>
-          <Match when={kind() === "video"}>
-            <ArtifactVideo path={props.path} content={props.content} {...media} />
-          </Match>
-          <Match when={kind() === "audio"}>
-            <ArtifactAudio path={props.path} content={props.content} {...media} />
-          </Match>
-          <Match when={kind() === "pdf" || kind() === "html"}>
-            <ArtifactFrame path={props.path} content={props.content} kind={kind() === "pdf" ? "pdf" : "html"} />
-          </Match>
-          <Match when={kind() === "font"}>
-            <ArtifactFont path={props.path} content={props.content} />
-          </Match>
-          <Match when={table()}>{(parsed) => <ArtifactTable parsed={parsed()} />}</Match>
-          <Match when={kind() === "markdown" || kind() === "mermaid"}>{rendered()}</Match>
-          {/* Keyed, so another viewer for the file mounts with bytes of its own. */}
-          <Match when={viewer()} keyed>
-            {(viewer) => (
-              <ArtifactViewer
-                viewer={viewer}
-                path={props.path}
-                size={size()}
-                content={props.content}
-                onDetails={(content, details) => dispatchViewer({ type: "info.reported", content, info: { details } })}
-                onError={(content, reason) => dispatchViewer({ type: "decode.failed", content, reason })}
-              />
-            )}
-          </Match>
-        </Switch>
+      <Show
+        when={props.editing && props.editor}
+        fallback={
+          <Show when={mode() === "preview"} fallback={props.source}>
+            <Switch
+              fallback={
+                <ArtifactBinary
+                  path={props.path}
+                  size={size()}
+                  reason={selectArtifactReason(viewerState(), props.content)}
+                />
+              }
+            >
+              <Match when={kind() === "image" || kind() === "svg"}>
+                <ArtifactImage path={props.path} content={props.content} {...media} />
+              </Match>
+              <Match when={kind() === "video"}>
+                <ArtifactVideo path={props.path} content={props.content} {...media} />
+              </Match>
+              <Match when={kind() === "audio"}>
+                <ArtifactAudio path={props.path} content={props.content} {...media} />
+              </Match>
+              <Match when={kind() === "pdf" || kind() === "html"}>
+                <ArtifactFrame path={props.path} content={props.content} kind={kind() === "pdf" ? "pdf" : "html"} />
+              </Match>
+              <Match when={kind() === "font"}>
+                <ArtifactFont path={props.path} content={props.content} />
+              </Match>
+              <Match when={table()}>{(parsed) => <ArtifactTable parsed={parsed()} />}</Match>
+              <Match when={kind() === "markdown" || kind() === "mermaid"}>{rendered()}</Match>
+              {/* Keyed, so another viewer for the file mounts with bytes of its own. */}
+              <Match when={viewer()} keyed>
+                {(viewer) => (
+                  <ArtifactViewer
+                    viewer={viewer}
+                    path={props.path}
+                    size={size()}
+                    content={props.content}
+                    onDetails={(content, details) =>
+                      dispatchViewer({ type: "info.reported", content, info: { details } })
+                    }
+                    onError={(content, reason) => dispatchViewer({ type: "decode.failed", content, reason })}
+                  />
+                )}
+              </Match>
+            </Switch>
+          </Show>
+        }
+      >
+        {props.editor}
       </Show>
     </div>
   )

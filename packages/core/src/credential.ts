@@ -2,12 +2,16 @@ export * as Credential from "./credential.js"
 
 import { asc, desc, eq, type SQL } from "drizzle-orm"
 import { Cause, Clock, Context, Duration, Effect, Fiber, Layer, Schema } from "effect"
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import path from "node:path"
 import { Credential } from "@opencode/schema/credential"
 import { CredentialLegacy } from "@opencode/schema/credential-legacy"
 import { Integration } from "@opencode/schema/integration"
 import { Database } from "./database/database.js"
 import { Bus } from "./bus.js"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
+import { Global } from "@opencode/util/global"
 import { EffectFlock } from "@opencode/util/effect-flock"
 import { CredentialTable } from "./credential/sql.js"
 import { ErrorSummary } from "./util/error-summary.js"
@@ -32,6 +36,66 @@ export const Event = Credential.Event
 /** Whether an access token is due for a refresh. `expires` 0 means the issuer gave no lifetime. */
 export const expiring = (value: OAuth, now: number, margin: Duration.Input = Duration.minutes(5)) =>
   value.expires !== 0 && value.expires <= now + Duration.toMillis(margin)
+
+type Enc = { __enc: "v1"; iv: string; tag: string; data: string }
+
+const isEnc = (value: unknown): value is Enc =>
+  typeof value === "object" &&
+  value !== null &&
+  (value as { __enc?: unknown }).__enc === "v1" &&
+  typeof (value as { iv?: unknown }).iv === "string" &&
+  typeof (value as { tag?: unknown }).tag === "string" &&
+  typeof (value as { data?: unknown }).data === "string"
+
+let key: Buffer | undefined
+
+const keyPath = () => path.join(Global.Path.data, "credential.key")
+
+function loadKey() {
+  if (key) return key
+  const file = keyPath()
+  if (existsSync(file)) {
+    const raw = readFileSync(file)
+    const buf = Buffer.from(raw.toString("utf8").trim(), "base64")
+    if (buf.length !== 32) throw new Error("Invalid credential key")
+    key = buf
+    return key
+  }
+  mkdirSync(path.dirname(file), { recursive: true })
+  const next = randomBytes(32)
+  writeFileSync(file, next.toString("base64"), { mode: 0o600 })
+  try {
+    chmodSync(file, 0o600)
+  } catch {
+    // Best effort on platforms/filesystems that ignore POSIX modes.
+  }
+  key = next
+  return key
+}
+
+function seal(value: Value): Value {
+  const iv = randomBytes(12)
+  const cipher = createCipheriv("aes-256-gcm", loadKey(), iv)
+  const data = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()])
+  const tag = cipher.getAuthTag()
+  return {
+    __enc: "v1",
+    iv: iv.toString("base64"),
+    tag: tag.toString("base64"),
+    data: data.toString("base64"),
+  } as unknown as Value
+}
+
+function open(value: unknown) {
+  if (!isEnc(value)) return value
+  const decipher = createDecipheriv("aes-256-gcm", loadKey(), Buffer.from(value.iv, "base64"))
+  decipher.setAuthTag(Buffer.from(value.tag, "base64"))
+  const data = Buffer.concat([
+    decipher.update(Buffer.from(value.data, "base64")),
+    decipher.final(),
+  ]).toString("utf8")
+  return JSON.parse(data) as unknown
+}
 
 export class Info extends Schema.Class<Info>("Credential.Info")({
   id: ID,
@@ -98,7 +162,7 @@ const layer = Layer.effect(
         id: row.id,
         integrationID: row.integration_id,
         label: row.label,
-        value: decode(row.value),
+        value: decode(open(row.value)),
       })
     }
     const storedRows = (rows: ReadonlyArray<typeof CredentialTable.$inferSelect>) =>
@@ -210,7 +274,7 @@ const layer = Layer.effect(
                   id: credential.id,
                   integration_id: credential.integrationID,
                   label: credential.label,
-                  value: credential.value,
+                  value: seal(credential.value),
                   active: activate,
                 })
                 .run()
@@ -275,7 +339,10 @@ const layer = Layer.effect(
         if (updates.label === credential.label && updates.value === undefined) return
         const updated = yield* db
           .update(CredentialTable)
-          .set({ label: updates.label, value: updates.value })
+          .set({
+            ...(updates.label !== undefined ? { label: updates.label } : {}),
+            ...(updates.value !== undefined ? { value: seal(updates.value) } : {}),
+          })
           .where(eq(CredentialTable.id, id))
           .returning({ id: CredentialTable.id })
           .get()

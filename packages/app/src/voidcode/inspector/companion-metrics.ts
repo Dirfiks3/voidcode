@@ -42,5 +42,5 @@ export function generationRate(messages: readonly SessionMessageInfo[], now = Da
 
 export function loadBar(percent: number) {
   const filled = clamp(Math.round(percent / 10), 0, 10)
-  return "█".repeat(filled) + "░".repeat(10 - filled)
+  return "▓".repeat(filled) + "░".repeat(10 - filled)
 }

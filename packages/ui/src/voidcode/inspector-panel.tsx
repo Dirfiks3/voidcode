@@ -2,9 +2,9 @@ import { For, Show, type Component, type JSX } from "solid-js"
 import { createStore } from "solid-js/store"
 import { useI18n } from "../context/i18n"
 
-export type InspectorTab = "artifacts" | "diffs" | "plan" | "files"
+export type InspectorTab = "artifacts" | "diffs" | "plan" | "files" | "checkpoints"
 
-const TABS: InspectorTab[] = ["artifacts", "diffs", "plan", "files"]
+const TABS: InspectorTab[] = ["artifacts", "diffs", "plan", "files", "checkpoints"]
 
 export const InspectorPanel: Component<{
   active?: InspectorTab

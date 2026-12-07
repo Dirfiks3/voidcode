@@ -52,6 +52,15 @@ fn init_script(server_url: &str) -> String {
 
 
 fn main() {
+    #[cfg(target_os = "linux")]
+    {
+        // WebKitGTK's DMABUF renderer can cause flickering/partial rendering on some Linux GPU drivers.
+        // Only set when the user hasn't chosen a value explicitly.
+        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+            std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+        }
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
@@ -87,7 +96,9 @@ fn main() {
                 .min_inner_size(720.0, 520.0)
                 .center()
                 .decorations(false)
-                .transparent(true)
+                // Transparent windows on Linux WebKitGTK often flicker or render partially with some GPU drivers.
+                // Keep transparency on platforms where native window effects are used.
+                .transparent(cfg!(not(target_os = "linux")))
                 .resizable(true)
                 .visible(false)
                 .devtools(true)

@@ -21,6 +21,17 @@ export function ArtifactToolbar(props: {
   onModeChange?: (mode: "preview" | "source") => void
   meta: string[]
   html: boolean
+  /** The file's text can be edited in place. */
+  canEdit?: boolean
+  /** The file is in edit mode. */
+  editing?: boolean
+  /** The editor has unsaved changes. */
+  dirty?: boolean
+  /** A save is in flight. */
+  saving?: boolean
+  onEdit?: () => void
+  onDone?: () => void
+  onSave?: () => void
 }) {
   const ctx = usePlugin()
   const shared = useShared()
@@ -81,7 +92,46 @@ export function ArtifactToolbar(props: {
           </For>
         </div>
         <div data-slot="artifact-toolbar-actions">
-          <Show when={props.onModeChange}>
+          <Show when={props.canEdit}>
+            <Show
+              when={props.editing}
+              fallback={
+                <Tooltip value={ctx.t("edit.edit")}>
+                  <IconButton
+                    data-slot="artifact-edit"
+                    variant="ghost-muted"
+                    size="large"
+                    aria-label={ctx.t("edit.edit")}
+                    onClick={props.onEdit}
+                    icon={<Icon name="pencil-line" size="normal" />}
+                  />
+                </Tooltip>
+              }
+            >
+              <Tooltip value={props.dirty ? ctx.t("edit.save") : ctx.t("edit.saved")}>
+                <IconButton
+                  data-slot="artifact-save"
+                  variant="ghost-muted"
+                  size="large"
+                  aria-label={ctx.t("edit.save")}
+                  disabled={!props.dirty || props.saving}
+                  onClick={props.onSave}
+                  icon={<Icon name="check-small" size="normal" />}
+                />
+              </Tooltip>
+              <Tooltip value={ctx.t("edit.done")}>
+                <IconButton
+                  data-slot="artifact-edit-done"
+                  variant="ghost-muted"
+                  size="large"
+                  aria-label={ctx.t("edit.done")}
+                  onClick={props.onDone}
+                  icon={<Icon name="close-small" size="normal" />}
+                />
+              </Tooltip>
+            </Show>
+          </Show>
+          <Show when={props.onModeChange && !props.editing}>
             <Tooltip value={modeLabel()}>
               <IconButton
                 data-slot="artifact-mode-toggle"
@@ -123,7 +173,7 @@ export function ArtifactToolbar(props: {
                     {ctx.t("view.download")}
                   </Menu.Item>
                 </Show>
-                <Show when={props.onModeChange}>
+                <Show when={props.onModeChange && !props.editing}>
                   <Menu.Item onSelect={toggleMode}>{modeLabel()}</Menu.Item>
                 </Show>
                 <Show when={browser()}>

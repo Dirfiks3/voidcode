@@ -26,7 +26,7 @@
   --voidcode-blur: blur(16px);
   --voidcode-chat-size: 14px;
   --voidcode-spring: cubic-bezier(0.22, 1, 0.36, 1);
-  --voidcode-glass-filter: blur(36px) saturate(210%);
+  --voidcode-glass-filter: blur(12px) saturate(160%);
   --voidcode-glass-shadow:
     inset 0 1px 1px rgba(255, 255, 255, 0.26),
     inset 0 -1px 1px rgba(255, 255, 255, 0.05),
@@ -135,6 +135,12 @@
   background-attachment: fixed;
 }
 
+/* With no wallpaper there is only the black substrate, so the full-window dim and blur layer has nothing to shade.
+   Keeping it would leave a full-screen backdrop filter running behind every frame. */
+:root[data-theme="voidcode"][data-voidcode-wallpaper="none"] body::before {
+  display: none;
+}
+
 /* The dim and blur layers stay outside the app tree, so glass can sample the wallpaper behind them. */
 :root[data-theme="voidcode"] body::before {
   content: "";
@@ -175,8 +181,8 @@
     inset 0 1px 1px rgba(255, 255, 255, 0.26),
     inset 0 -1px 1px rgba(255, 255, 255, 0.05),
     0 20px 50px rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(36px) saturate(210%);
-  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
 }
 
 :root[data-theme="voidcode"] .voidcode-glass-surface::before,
@@ -730,7 +736,8 @@
   border-color: rgba(255, 255, 255, 0.2);
 }
 
-/* Step capsules use the theme ramp directly; the only color is the small status dot. */
+/* Step capsules use the theme ramp directly; the only color is the small status dot. The background is opaque, so it
+   needs no backdrop blur: filtering an opaque surface was invisible work done for every capsule on every scroll. */
 :root[data-theme="voidcode"] .voidcode-agent-capsule {
   width: 100%;
   text-align: start;
@@ -738,8 +745,6 @@
   border-radius: var(--radius-lg);
   background: var(--surface-base);
   box-shadow: var(--shadow-xs, none);
-  backdrop-filter: var(--voidcode-glass-filter, blur(18px));
-  -webkit-backdrop-filter: var(--voidcode-glass-filter, blur(18px));
   transition: border-color 160ms var(--voidcode-spring), background-color 160ms var(--voidcode-spring);
 }
 
@@ -891,10 +896,7 @@
   background: color-mix(in oklab, var(--surface-base) 78%, transparent);
   box-shadow: 0 1px 2px color-mix(in oklab, var(--background-base) 18%, transparent),
     inset 0 1px 0 color-mix(in oklab, white 5%, transparent);
-  backdrop-filter: blur(16px) saturate(120%);
-  -webkit-backdrop-filter: blur(16px) saturate(120%);
-  transition: border-color 180ms var(--voidcode-spring, ease), background-color 180ms var(--voidcode-spring, ease),
-    transform 180ms var(--voidcode-spring, ease);
+  transition: border-color 180ms var(--voidcode-spring, ease), background-color 180ms var(--voidcode-spring, ease);
 }
 
 .voidcode-inspector__card:hover {
@@ -1086,4 +1088,90 @@
   :root[data-theme="voidcode"] .voidcode-agent-capsule__log {
     transition: none;
   }
+}
+
+/* The glass substrate is an 86-92% opaque gradient, so its backdrop filter mostly re-filters pixels it already
+   covers. The wallpaper layer keeps its own optional blur; every panel drops that second full-surface pass. */
+:root[data-theme="voidcode"] [data-voidcode-glass],
+:root[data-theme="voidcode"] .voidcode-glass-surface,
+:root[data-theme="voidcode"] .voidcode-glass-popover,
+:root[data-theme="voidcode"] .voidcode-effort-pill,
+:root[data-theme="voidcode"] .voidcode-inspector,
+:root[data-theme="voidcode"] .voidcode-inspector__tabs,
+:root[data-theme="voidcode"] [data-voidcode-column] {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Low-end CPUs (old Celerons, 2-4 cores) re-rasterize looping decoration faster than they can paint it. The static
+   treatment keeps every label and status legible while removing the per-frame work. */
+:root[data-voidcode-perf="low"][data-theme="voidcode"] [data-voidcode-blur-veil],
+:root[data-voidcode-perf="low"] .voidcode-hello,
+:root[data-voidcode-perf="low"] .voidcode-hello__start {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:root[data-voidcode-perf="low"] [data-component="text-shimmer"] [data-slot="text-shimmer-sweep"],
+:root[data-voidcode-perf="low"] .thinkdere__eyes,
+:root[data-voidcode-perf="low"] [data-component="home-session-skeleton"],
+:root[data-voidcode-perf="low"] [data-slot="titlebar-update-loader"],
+:root[data-voidcode-perf="low"] [data-component="session-dropzone"] [data-slot="session-dropzone-stripes"],
+:root[data-voidcode-perf="low"] .mcp-status-dot[data-status="pending"],
+:root[data-voidcode-perf="low"] [data-slot="session-compaction-glint"] {
+  animation: none !important;
+}
+
+:root[data-voidcode-perf="low"] [data-component="text-shimmer"] [data-slot="text-shimmer-char-shimmer"] {
+  color: inherit;
+  opacity: 0;
+}
+
+:root[data-voidcode-perf="low"] [data-component="text-shimmer"] [data-slot="text-shimmer-char-base"] {
+  opacity: 1 !important;
+}
+
+/* The spinner's animated frames are a mask image redrawn on every step; a still frame reads the same while idle. */
+:root[data-voidcode-perf="low"] [data-slot="spinner-dots"]::before {
+  mask-image: var(--spinner-still);
+  mask-size: 100% 100%;
+}
+
+/* Motion-blur entry passes and long spring transitions still cost a filter pass per mount. */
+:root[data-voidcode-perf="low"][data-theme="voidcode"] .voidcode-inspector,
+:root[data-voidcode-perf="low"][data-theme="voidcode"] .voidcode-inspector__body,
+:root[data-voidcode-perf="low"][data-theme="voidcode"] .voidcode-inspector__card,
+:root[data-voidcode-perf="low"][data-theme="voidcode"][data-voidcode-motion="true"] .voidcode-effort-popover,
+:root[data-voidcode-perf="low"][data-theme="voidcode"][data-voidcode-motion="true"] .voidcode-glass-popover,
+:root[data-voidcode-perf="low"][data-theme="voidcode"][data-voidcode-motion="true"] [data-component="popover-content"],
+:root[data-voidcode-perf="low"][data-theme="voidcode"][data-voidcode-motion="true"] [data-slot="vertical-tabs-sidebar"],
+:root[data-voidcode-perf="low"][data-theme="voidcode"][data-voidcode-motion="true"] .voidcode-agent-capsule,
+:root[data-voidcode-perf="low"][data-theme="voidcode"][data-voidcode-motion="true"] .voidcode-fade-in {
+  animation: none !important;
+}
+
+/* A 50px ambient shadow is shallow enough to lose on a low-DPI panel and wide enough to cost a repaint on scroll. */
+:root[data-voidcode-perf="low"][data-theme="voidcode"] [data-voidcode-glass],
+:root[data-voidcode-perf="low"][data-theme="voidcode"] .voidcode-glass-surface,
+:root[data-voidcode-perf="low"][data-theme="voidcode"] .voidcode-glass-popover {
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+/* A 3D transform or a standing will-change keeps a composited layer alive for every collapsible toggle in a turn. */
+:root[data-voidcode-perf="low"] [data-slot="collapsible-arrow"],
+:root[data-voidcode-perf="low"] [data-slot="collapsible-arrow-icon"],
+:root[data-voidcode-perf="low"] [data-slot="segmented-control-v2-indicator"] {
+  will-change: auto !important;
+}
+
+:root[data-voidcode-perf="low"] [data-slot="collapsible-arrow"] {
+  transform: none !important;
+}
+
+:root[data-voidcode-perf="low"] [data-slot="collapsible-arrow-icon"] {
+  transform: rotate(-90deg) !important;
+}
+
+:root[data-voidcode-perf="low"] [data-slot="collapsible-trigger"][aria-expanded="true"] [data-slot="collapsible-arrow-icon"] {
+  transform: rotate(0deg) !important;
 }

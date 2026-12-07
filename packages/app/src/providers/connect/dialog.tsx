@@ -939,6 +939,7 @@ function ProviderSteps(props: { provider: string; controller: ProviderDialogCont
     name: string
     label: string
     placeholder: string
+    type?: "text" | "password"
     ref: (el: HTMLInputElement) => void
   }) {
     const errorID = createUniqueId()
@@ -952,6 +953,7 @@ function ProviderSteps(props: { provider: string; controller: ProviderDialogCont
             class="!w-full"
             appearance="large"
             name={input.name}
+            type={input.type ?? "text"}
             data-input={input.name === "apiKey" ? "provider-api-key" : undefined}
             placeholder={input.placeholder}
             readOnly={connect().submitting}
@@ -988,6 +990,7 @@ function ProviderSteps(props: { provider: string; controller: ProviderDialogCont
         </p>
         <EntryField
           name="apiKey"
+          type="password"
           label={language.t("provider.connect.apiKey.label", { provider: name() })}
           placeholder={language.t("provider.connect.apiKey.placeholder")}
           ref={(el) => (apiKey = el)}

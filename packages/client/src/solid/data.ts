@@ -817,7 +817,10 @@ export function createData(config: CreateDataInput) {
     )
   }
 
-  const STREAM_FLUSH_MS = 24
+  // A streamed token only needs to reach the renderer faster than the eye reads. Weak CPUs spend the whole interval
+  // rebuilding Markdown and repainting, so they get a longer, cheaper interval; strong machines keep the smoother one.
+  const hardware = globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined
+  const STREAM_FLUSH_MS = (hardware?.hardwareConcurrency ?? 8) <= 4 || (hardware?.deviceMemory ?? 8) <= 4 ? 48 : 24
   let streamBuffer: Array<() => void> = []
   let streamTimer: ReturnType<typeof setTimeout> | undefined
 

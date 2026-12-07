@@ -1,7 +1,7 @@
 import { Tooltip } from "@opencode/ui/tooltip"
 import { Icon } from "@opencode/ui/icon"
 import { Keybind } from "@opencode/ui/keybind"
-import { QuickActions, StatusOrb, VoidLogo } from "@opencode/ui/voidcode"
+import { QuickActions, VoidLogo } from "@opencode/ui/voidcode"
 import { useCommand } from "@/shell/commands/command"
 import { Match, Show, Switch, createComputed, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -90,10 +90,6 @@ export function NewSessionView(props: {
               <p class="m-0 text-[13px] leading-[var(--line-height-base)] text-v2-text-text-muted">
                 {language.t("voidcode.hero.subtitle")}
               </p>
-              <span class="flex items-center gap-2 text-[12px] leading-[var(--line-height-tight)] text-v2-text-text-faint">
-                <StatusOrb status="idle" />
-                {language.t("voidcode.kernel.status")}
-              </span>
             </div>
             <div class="mt-8 flex flex-col gap-3">
               <div data-slot="new-session-composer" class="flex flex-col gap-1">

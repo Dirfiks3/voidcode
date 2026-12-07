@@ -208,6 +208,13 @@ export interface Files {
     },
   ): Promise<void>
   /**
+   * Writes a workspace file and reloads its content, failing when the server refuses the write.
+   *
+   * @param path - A workspace-relative path.
+   * @param content - The complete file text.
+   */
+  write(path: string, content: string): Promise<void>
+  /**
    * Stops the server watch `sync` started, for a file whose tab closed.
    *
    * @param path - A workspace path.

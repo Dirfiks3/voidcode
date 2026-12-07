@@ -9,7 +9,6 @@
   border-radius: 16px;
   background: var(--voidcode-card);
   box-shadow: var(--voidcode-glass-shadow, none);
-  backdrop-filter: var(--voidcode-blur, blur(16px));
   color: var(--text-strong);
 }
 
@@ -19,7 +18,8 @@
   height: 140px;
   overflow: visible;
   transform-origin: center;
-  animation: thinkdere-breathe 4.8s ease-in-out infinite;
+  /* The card background is opaque, so it never needed a backdrop filter. Ambient looping transforms are gone too:
+     they kept the portrait repainting for no information. Only the short blink remains. */
 }
 
 .thinkdere__eyes,
@@ -31,7 +31,7 @@
 
 .thinkdere__eyes {
   transform-origin: center;
-  animation: thinkdere-blink 4.8s ease-in-out infinite;
+  animation: thinkdere-blink 7s steps(1, end) infinite;
 }
 
 .thinkdere__eye {
@@ -45,12 +45,10 @@
 
 .thinkdere__hair-front {
   transform-origin: 50% 0%;
-  animation: thinkdere-sway 6s ease-in-out infinite;
 }
 
 .thinkdere__ahoge {
   transform-origin: 30% 100%;
-  animation: thinkdere-sway 5.2s ease-in-out infinite reverse;
 }
 
 .thinkdere__blush {
@@ -110,31 +108,8 @@
   }
 }
 
-@keyframes thinkdere-breathe {
-  0%,
-  100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-2px) scale(1.006);
-  }
-}
-
-@keyframes thinkdere-sway {
-  0%,
-  100% {
-    transform: rotate(-1deg);
-  }
-  50% {
-    transform: rotate(1deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .thinkdere__portrait,
-  .thinkdere__eyes,
-  .thinkdere__hair-front,
-  .thinkdere__ahoge {
+  .thinkdere__eyes {
     animation: none;
   }
 

@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VoidCode",
-  "version": "2.1.5",
+  "productName": "VoidCode IDE",
+  "version": "2.2.0",
   "identifier": "ai.opencode.desktop",
-  "mainBinaryName": "voidcode",
+  "mainBinaryName": "voidcode-ide",
   "build": {
     "beforeBuildCommand": "bun run script/copy-frontend.mjs",
     "frontendDist": "../frontend"

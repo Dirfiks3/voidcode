@@ -100,42 +100,41 @@ function kindFor(language: string, content: string): ArtifactKind {
   return "code"
 }
 
-/** Code and document blocks the agent produced, plus files it wrote during the session. */
-export function parseArtifacts(messages: readonly SessionMessageInfo[]): Artifact[] {
+export const MAX_SCAN = 120
+export const MAX_STEPS_SCAN = 80
+
+/** A tail view of the transcript so transcript-linear work stays bounded as a session grows. */
+export function recentMessages(messages: readonly SessionMessageInfo[], limit: number) {
+  return messages.length > limit ? messages.slice(-limit) : messages
+}
+
+/** Artifacts one message produced. Parsing per message lets the inspector reuse results for unchanged messages. */
+export function messageArtifacts(message: SessionMessageInfo): Artifact[] {
+  if (message.type !== "assistant") return []
   const artifacts: Artifact[] = []
-  const seen = new Set<string>()
 
-  const add = (artifact: Artifact) => {
-    if (!artifact.content.trim() || seen.has(artifact.id)) return
-    seen.add(artifact.id)
-    artifacts.push(artifact)
-  }
-
-  for (const message of messages) {
-    if (message.type !== "assistant") continue
-    for (const part of message.content) {
-      if (part.type !== "text") continue
-      for (const match of part.text.matchAll(CODE_FENCE)) {
-        const language = match[1] ?? ""
-        const content = match[2] ?? ""
-        add({
-          id: `block:${message.id}:${match.index ?? 0}`,
-          title: language || kindFor(language, content),
-          language,
-          kind: kindFor(language, content),
-          content,
-        })
-      }
+  for (const part of message.content) {
+    if (part.type !== "text") continue
+    for (const match of part.text.matchAll(CODE_FENCE)) {
+      const language = match[1] ?? ""
+      const content = match[2] ?? ""
+      artifacts.push({
+        id: `block:${message.id}:${match.index ?? 0}`,
+        title: language || kindFor(language, content),
+        language,
+        kind: kindFor(language, content),
+        content,
+      })
     }
   }
 
-  for (const part of toolParts(messages)) {
+  for (const part of toolParts([message])) {
     if (!FILE_TOOLS.has(part.name)) continue
     const path = field(part.input, "path", "filePath", "file_path")
     const content = field(part.input, "content", "newString", "new_string", "patchText", "patch", "string")
     if (!path || !content) continue
     const language = path.split(".").pop() ?? ""
-    add({
+    artifacts.push({
       id: `file:${path}`,
       title: path.split("/").pop() ?? path,
       path,
@@ -145,7 +144,30 @@ export function parseArtifacts(messages: readonly SessionMessageInfo[]): Artifac
     })
   }
 
+  return artifacts
+}
+
+/** Merges per-message artifacts in transcript order, keeping the same dedupe and recency window as a full parse. */
+export function combineArtifacts(parts: readonly (readonly Artifact[])[]): Artifact[] {
+  const artifacts: Artifact[] = []
+  const seen = new Set<string>()
+
+  const add = (artifact: Artifact) => {
+    if (!artifact.content.trim() || seen.has(artifact.id)) return
+    seen.add(artifact.id)
+    artifacts.push(artifact)
+  }
+
+  // Code blocks precede files across the whole window, matching the order of the original single-pass scan.
+  for (const artifact of parts.flat()) if (!artifact.path) add(artifact)
+  for (const artifact of parts.flat()) if (artifact.path) add(artifact)
+
   return artifacts.slice(-40).reverse()
+}
+
+/** Code and document blocks the agent produced, plus files it wrote during the session. */
+export function parseArtifacts(messages: readonly SessionMessageInfo[]): Artifact[] {
+  return combineArtifacts(recentMessages(messages, MAX_SCAN).map(messageArtifacts))
 }
 
 function countChange(before: string, after: string) {
@@ -174,98 +196,132 @@ function countChange(before: string, after: string) {
   return { additions: added.length, deletions: removed.length, patch }
 }
 
-/** Files touched by edit/write tools, with running line counts and a compact patch for the preview. */
-export function parseDiffs(messages: readonly SessionMessageInfo[]): FileDiff[] {
-  const byPath = new Map<string, FileDiff>()
+/** File changes one message made. Aggregating these per message keeps unchanged messages out of the diff parse. */
+export function messageDiffs(message: SessionMessageInfo): FileDiff[] {
+  if (message.type !== "assistant") return []
+  const entries: FileDiff[] = []
 
-  const recordFile = (path: string, additions: number, deletions: number, patch: string, tool: string) => {
-    const previous = byPath.get(path)
-    byPath.set(path, {
-      path,
-      additions: (previous?.additions ?? 0) + additions,
-      deletions: (previous?.deletions ?? 0) + deletions,
-      patch: patch || (previous?.patch ?? ""),
-      tool,
-    })
-  }
-
-  for (const part of toolParts(messages)) {
+  for (const part of toolParts([message])) {
     if (!FILE_TOOLS.has(part.name)) continue
 
     // The core tool reports exact counts in `metadata.files`; use them when available.
-    const reported = part.files.length > 0
-    for (const file of part.files)
-      recordFile(file.file, file.additions, file.deletions, file.patch, part.name)
-
-    if (reported) continue
+    if (part.files.length > 0) {
+      for (const file of part.files)
+        entries.push({
+          path: file.file,
+          additions: file.additions,
+          deletions: file.deletions,
+          patch: file.patch,
+          tool: part.name,
+        })
+      continue
+    }
 
     const path = field(part.input, "path", "filePath", "file_path")
     if (!path) continue
     const next = field(part.input, "content", "newString", "new_string", "patchText", "patch", "string") ?? ""
     const before = field(part.input, "oldString", "old_string") ?? ""
     const change = part.name === "edit" ? countChange(before, next) : countChange("", next)
-    recordFile(path, change.additions, change.deletions, change.patch, part.name)
+    entries.push({ path, additions: change.additions, deletions: change.deletions, patch: change.patch, tool: part.name })
+  }
+
+  return entries
+}
+
+/** Files touched by edit/write tools, with running line counts and a compact patch for the preview. */
+export function parseDiffs(messages: readonly SessionMessageInfo[]): FileDiff[] {
+  return combineDiffs(recentMessages(messages, MAX_SCAN).map(messageDiffs))
+}
+
+export function combineDiffs(parts: readonly (readonly FileDiff[])[], before: readonly FileDiff[] = []): FileDiff[] {
+  const byPath = new Map<string, FileDiff>()
+  const known = new Map(before.map((diff) => [diff.path, diff]))
+
+  for (const entry of parts.flat()) {
+    const previous = byPath.get(entry.path)
+    const additions = (previous?.additions ?? 0) + entry.additions
+    const deletions = (previous?.deletions ?? 0) + entry.deletions
+    const patch = entry.patch || (previous?.patch ?? "")
+    const cached = known.get(entry.path)
+    // Keeping the previous object when nothing changed lets `For` reuse the rendered row instead of replacing it.
+    byPath.set(
+      entry.path,
+      cached && cached.additions === additions && cached.deletions === deletions && cached.patch === patch && cached.tool === entry.tool
+        ? cached
+        : { path: entry.path, additions, deletions, patch, tool: entry.tool },
+    )
   }
 
   return [...byPath.values()].reverse()
 }
 
-/** Recent agent actions as walkthrough capsules: reads, shells, edits and reasoning. */
-export function parseAgentSteps(messages: readonly SessionMessageInfo[]): AgentStep[] {
+/** Agent actions one message produced. */
+export function messageSteps(message: SessionMessageInfo): AgentStep[] {
+  if (message.type !== "assistant") return []
   const steps: AgentStep[] = []
 
-  for (const message of messages) {
-    if (message.type !== "assistant") continue
-    for (const part of message.content) {
-      if (part.type === "reasoning") {
-        const detail = part.text.trim()
-        if (!detail) continue
-        steps.push({
-          id: `${message.id}:thought:${steps.length}`,
-          kind: "thought",
-          status: "completed",
-          detail: detail.slice(0, 160),
-        })
-        continue
-      }
-      if (part.type !== "tool") continue
-      const kind =
-        part.name === "read"
-          ? "read"
-          : part.name === "bash" || part.name === "shell"
-            ? "shell"
-            : FILE_TOOLS.has(part.name)
-              ? "edit"
-              : undefined
-      if (!kind) continue
-      const input = record(part.state.input) ?? {}
-      const detail =
-        (kind === "shell"
-          ? field(input, "command")
-          : field(input, "path", "filePath", "file_path") ?? field(input, "patchText", "patch")) ?? ""
+  for (const part of message.content) {
+    if (part.type === "reasoning") {
+      const detail = part.text.trim()
+      if (!detail) continue
       steps.push({
-        id: `${message.id}:${part.id}`,
-        kind,
-        status: part.state.status === "error" ? "error" : part.state.status === "running" ? "running" : "completed",
-        detail: part.state.status === "error" ? part.state.error.message : detail,
+        id: `${message.id}:thought:${steps.length}`,
+        kind: "thought",
+        status: "completed",
+        detail: detail.slice(0, 160),
       })
+      continue
     }
+    if (part.type !== "tool") continue
+    const kind =
+      part.name === "read"
+        ? "read"
+        : part.name === "bash" || part.name === "shell"
+          ? "shell"
+          : FILE_TOOLS.has(part.name)
+            ? "edit"
+            : undefined
+    if (!kind) continue
+    const input = record(part.state.input) ?? {}
+    const detail =
+      (kind === "shell"
+        ? field(input, "command")
+        : field(input, "path", "filePath", "file_path") ?? field(input, "patchText", "patch")) ?? ""
+    steps.push({
+      id: `${message.id}:${part.id}`,
+      kind,
+      status: part.state.status === "error" ? "error" : part.state.status === "running" ? "running" : "completed",
+      detail: part.state.status === "error" ? part.state.error.message : detail,
+    })
   }
 
-  return steps.slice(-12).reverse()
+  return steps
+}
+
+/** Recent agent actions as walkthrough capsules: reads, shells, edits and reasoning. */
+export function parseAgentSteps(messages: readonly SessionMessageInfo[]): AgentStep[] {
+  return combineSteps(recentMessages(messages, MAX_STEPS_SCAN).map(messageSteps))
+}
+
+export function combineSteps(parts: readonly (readonly AgentStep[])[]): AgentStep[] {
+  return parts.flat().slice(-12).reverse()
 }
 
 /** A nested tree built from the flat file paths the workspace reports. */
 export function buildFileTree(paths: readonly string[]): FileNode[] {
   const root: FileNode[] = []
   const directories = new Map<string, FileNode>()
+  const sorted = paths.length > 1 ? [...paths].sort() : [...paths]
 
-  for (const path of [...paths].sort()) {
-    const segments = path.replace(/^\.\//, "").split("/").filter(Boolean)
+  for (const path of sorted) {
+    const clean = path.replace(/^\.\//, "")
+    if (clean === ".git" || clean.startsWith(".git/")) continue
+    const segments = clean.split("/").filter(Boolean)
     if (!segments.length) continue
     let level = root
     let prefix = ""
-    segments.forEach((name, index) => {
+    for (let index = 0; index < segments.length; index++) {
+      const name = segments[index]!
       prefix = prefix ? `${prefix}/${name}` : name
       const directory = index < segments.length - 1
       const key = `${directory ? "d" : "f"}:${prefix}`
@@ -276,12 +332,12 @@ export function buildFileTree(paths: readonly string[]): FileNode[] {
         level.push(node)
       }
       level = node.children
-    })
+    }
   }
 
   const sort = (nodes: FileNode[]) => {
     nodes.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name))
-    nodes.forEach((node) => sort(node.children))
+    for (const node of nodes) sort(node.children)
   }
   sort(root)
   return root

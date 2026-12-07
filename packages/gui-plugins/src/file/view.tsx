@@ -1,4 +1,4 @@
-import { createMemo, createSignal, Match, on, onCleanup, Switch, untrack } from "solid-js"
+import { createMemo, createSignal, lazy, Match, on, onCleanup, Suspense, Switch, untrack } from "solid-js"
 import { Dynamic } from "solid-js/web"
 import { makeEventListener } from "@solid-primitives/event-listener"
 import type { FileSearchHandle } from "@opencode/session-ui/file"
@@ -8,6 +8,7 @@ import { createLineCommentControllerV2 } from "@opencode/session-ui/v2/line-comm
 import { sampledChecksum } from "@opencode/util/encode"
 import { LineCommentOverflowIcon } from "@opencode/ui/line-comment"
 import { Menu } from "@opencode/ui/menu"
+import { showToast } from "@opencode/ui/toast"
 import { createKeyed, usePlugin, type LineRange, type MountedSession, type SessionScreen } from "@opencode/plugin/gui"
 import ArtifactView from "./artifact-view"
 import { useShared } from "./context"
@@ -270,6 +271,60 @@ export function SessionFileView(props: { session: MountedSession; screen: Sessio
   const contents = createMemo(() => current()?.content?.content ?? "")
   const cacheKey = createMemo(() => sampledChecksum(contents()))
 
+  const CodeEditor = lazy(() => import("./editor"))
+
+  const [editing, setEditing] = createSignal(false)
+  const [dirty, setDirty] = createSignal(false)
+  const [saving, setSaving] = createSignal(false)
+  let requestSave: (() => Promise<boolean>) | undefined
+
+  const editable = createMemo(() => current()?.content?.type === "text")
+  const isEditing = () => editing() && editable()
+
+  const saveFile = async (content: string) => {
+    const p = path()
+
+    if (!p) return false
+
+    try {
+      await file.write(p, content)
+
+      return true
+    } catch {
+      if (!ctx.signal.aborted) showToast({ variant: "error", title: ctx.t("edit.saveFailed") })
+
+      return false
+    }
+  }
+
+  const startEdit = () => {
+    if (!editable()) return
+    setEditing(true)
+  }
+
+  const finishEdit = async () => {
+    if (dirty()) {
+      const ok = await requestSave?.()
+
+      if (ok === false) return
+    }
+
+    setEditing(false)
+  }
+
+  const saveNow = () => void requestSave?.()
+
+  const editor = () => (
+    <CodeEditor
+      path={path() ?? ""}
+      value={contents}
+      onSave={saveFile}
+      onDirtyChange={setDirty}
+      onSavingChange={setSaving}
+      registerSave={(save) => (requestSave = save)}
+    />
+  )
+
   const selectedLines = createMemo<LineRange | null>(() => {
     const p = path()
 
@@ -442,6 +497,9 @@ export function SessionFileView(props: { session: MountedSession; screen: Sessio
     (event: KeyboardEvent) => {
       if (!active()) return
 
+      // The editor owns its own find and save keys while editing.
+      if (isEditing()) return
+
       if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
 
       if (event.key.toLowerCase() !== "f") return
@@ -460,7 +518,13 @@ export function SessionFileView(props: { session: MountedSession; screen: Sessio
   // A new path, e.g. after the workspace directory changes, drops the comment draft and selection of the old one.
   const moved = createMemo(on(path, () => ({}), { defer: true }))
 
-  createKeyed(moved, () => commentsUi.reset())
+  createKeyed(moved, () => {
+    commentsUi.reset()
+    setEditing(false)
+    setDirty(false)
+    setSaving(false)
+    requestSave = undefined
+  })
 
   // A comment focused elsewhere, e.g. from its composer chip, opens here once this file shows.
   createKeyed(
@@ -556,6 +620,14 @@ export function SessionFileView(props: { session: MountedSession; screen: Sessio
               content={value()}
               cacheKey={cacheKey()}
               source={codeView()}
+              editor={<Suspense fallback={<div class="flex-1" />}>{editor()}</Suspense>}
+              editing={isEditing()}
+              dirty={dirty()}
+              saving={saving()}
+              canEdit={editable()}
+              onEdit={startEdit}
+              onDone={finishEdit}
+              onSave={saveNow}
             />
           )}
         </Match>
