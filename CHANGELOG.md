@@ -2,6 +2,10 @@
 
 Release notes for OpenCode V2, newest first.
 
+## VoidCode v2.2.1 — 2026-12-09
+
+- **Inspector lag fix (weak hardware).** Inspector parsing no longer rescans the whole visible message window on every streamed token. Completed messages use a cheap revision token, unchanged per-message parse results are reused by reference, artifact/step/diff aggregation avoids extra intermediate arrays, and the inspector panel/cards render as opaque flat surfaces with content-visibility to reduce layout/paint cost on software-composited WebKit.
+
 ## VoidCode v2.2.0 — 2026-12-07
 
 The largest VoidCode release so far: a built-in code editor, a rewritten inspector that stays responsive on very long sessions, an automatic performance mode for low-end hardware, and a slimmed-down native desktop built entirely on Tauri.
