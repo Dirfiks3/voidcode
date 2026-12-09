@@ -40,6 +40,13 @@ export type InspectorViewProps = {
 function messageRevision(message: SessionMessageInfo) {
   if (message.type !== "assistant") return message.type
 
+  // Completed assistant messages are immutable for inspector parsing. Reading only coarse fields avoids subscribing to
+  // every text/tool field in the whole scanned window on each streamed token (the old path re-ran the whole memo per
+  // token on weak hardware).
+  if (message.time.completed) {
+    return `done:${message.time.completed}:${message.content.length}:${message.snapshot?.start ?? ""}:${message.snapshot?.end ?? ""}`
+  }
+
   const content = message.content.map((part) => {
     if (part.type !== "tool") return `${part.type}:${part.text.length}`
     const input = part.state.input
@@ -47,13 +54,7 @@ function messageRevision(message: SessionMessageInfo) {
     return `${part.name}:${part.state.status}:${size}`
   })
 
-  return [
-    message.time.created,
-    message.time.completed ?? "",
-    message.snapshot?.start ?? "",
-    message.snapshot?.end ?? "",
-    content.join("|"),
-  ].join("~")
+  return `live:${message.content.length}:${message.snapshot?.start ?? ""}:${content.join("|")}`
 }
 
 /**
@@ -62,23 +63,31 @@ function messageRevision(message: SessionMessageInfo) {
  */
 function messageParts<T>(limit: number, derive: (message: SessionMessageInfo) => T) {
   const cache = new Map<string, { revision: string; value: T }>()
+  let prev: T[] | undefined
 
   return (messages: readonly SessionMessageInfo[]) => {
     const window = recentMessages(messages, limit)
     const live = new Set<string>()
+    let same = !!prev && prev.length === window.length
 
-    const values = window.map((message) => {
+    const values = window.map((message, index) => {
       live.add(message.id)
       const revision = messageRevision(message)
       const cached = cache.get(message.id)
-      if (cached?.revision === revision) return cached.value
+      if (cached?.revision === revision) {
+        if (same && prev![index] !== cached.value) same = false
+        return cached.value
+      }
 
       const value = derive(message)
       cache.set(message.id, { revision, value })
+      same = false
       return value
     })
 
     for (const id of cache.keys()) if (!live.has(id)) cache.delete(id)
+    if (same && prev) return prev
+    prev = values
     return values
   }
 }
@@ -126,6 +135,31 @@ function InspectorActions(props: { artifact: Artifact; openFile?: () => void }) 
   )
 }
 
+function ArtifactCard(props: { artifact: Artifact; openFile: (path: string) => void }) {
+  const language = useLanguage()
+  const preview = createMemo(() => {
+    const value = props.artifact.content
+    return value.length > 1200 ? value.slice(0, 1200) : value
+  })
+
+  return (
+    <article class="voidcode-inspector__card">
+      <div class="flex items-center justify-between gap-2">
+        <span class="min-w-0 truncate font-medium text-v2-text-text-base">{props.artifact.title}</span>
+        <span class="voidcode-inspector__badge">{language.t(`voidcode.inspector.kind.${props.artifact.kind}`)}</span>
+      </div>
+      <Show when={props.artifact.path}>
+        {(path) => <div class="truncate text-[12px] text-v2-text-text-faint">{path()}</div>}
+      </Show>
+      <pre class="voidcode-inspector__preview">{preview()}</pre>
+      <InspectorActions
+        artifact={props.artifact}
+        openFile={props.artifact.path ? () => props.openFile(props.artifact.path!) : undefined}
+      />
+    </article>
+  )
+}
+
 export function ArtifactsView(props: InspectorViewProps) {
   const language = useLanguage()
   const parts = messageParts(MAX_SCAN, messageArtifacts)
@@ -133,21 +167,7 @@ export function ArtifactsView(props: InspectorViewProps) {
 
   return (
     <Show when={artifacts().length > 0} fallback={<p>{language.t("voidcode.inspector.empty.artifacts")}</p>}>
-      <For each={artifacts()}>
-        {(artifact) => (
-          <article class="voidcode-inspector__card">
-            <div class="flex items-center justify-between gap-2">
-              <span class="min-w-0 truncate font-medium text-v2-text-text-base">{artifact.title}</span>
-              <span class="voidcode-inspector__badge">{language.t(`voidcode.inspector.kind.${artifact.kind}`)}</span>
-            </div>
-            <Show when={artifact.path}>
-              {(path) => <div class="truncate text-[12px] text-v2-text-text-faint">{path()}</div>}
-            </Show>
-            <pre class="voidcode-inspector__preview">{artifact.content.slice(0, 1200)}</pre>
-            <InspectorActions artifact={artifact} openFile={artifact.path ? () => props.openFile(artifact.path!) : undefined} />
-          </article>
-        )}
-      </For>
+      <For each={artifacts()}>{(artifact) => <ArtifactCard artifact={artifact} openFile={props.openFile} />}</For>
     </Show>
   )
 }

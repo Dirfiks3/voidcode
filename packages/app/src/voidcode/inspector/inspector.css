@@ -1,8 +1,38 @@
-/* The inspector substrate is a ~90% opaque gradient, so its backdrop blur mostly re-filters the same pixels on every
-   repaint. Dropping the filter keeps the glass look and removes a full-panel blur from the compositor. */
+/* The desktop app runs WebKit's DMABUF renderer off on Linux to avoid driver flicker, so the inspector is software
+   composited there. An opaque substrate, flat cards and no entry filter let the compositor blit instead of alpha
+   blending the panel, every card and a 50px ambient shadow on every scroll frame. The flat look matches the AMOLED
+   substrate; the cards still separate by border and tone. */
 :root[data-theme="voidcode"]:not([data-voidcode-glass="false"]) .voidcode-inspector[data-voidcode-glass] {
+  background: var(--voidcode-panel, var(--background-base));
+  box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  animation: none;
+  contain: layout paint;
+}
+
+/* The body entry pass blurred the whole tab for 220ms on every switch. The tab should appear, not animate. */
+:root[data-theme="voidcode"] .voidcode-inspector[data-voidcode-glass] .voidcode-inspector__body,
+:root[data-theme="voidcode"] .voidcode-inspector[data-voidcode-glass] .voidcode-inspector__card {
+  animation: none;
+}
+
+/* Offscreen rows in the long tabs (artifacts, diffs, checkpoints) skip style, layout and paint until they scroll in. */
+:root[data-theme="voidcode"] .voidcode-inspector[data-voidcode-glass] .voidcode-inspector__card {
+  background: var(--surface-base);
+  box-shadow: none;
+  transition: none;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 112px;
+}
+
+:root[data-theme="voidcode"] .voidcode-inspector .voidcode-inspector__card:hover {
+  border-color: var(--border-base);
+  background: var(--surface-base-hover);
+}
+
+:root[data-theme="voidcode"] .voidcode-inspector .voidcode-inspector__body {
+  contain: layout paint;
 }
 
 /* Wider rhythm between the four Inspector tabs so adjacent labels never touch. */
@@ -10,8 +40,8 @@
   gap: 8px;
   padding: 8px 12px;
   margin-inline: 12px;
-  /* Nested backdrop filters inside the panel are costly; a slightly denser substrate reads the same. */
-  background: color-mix(in oklab, var(--surface-base) 88%, transparent);
+  /* Nested backdrop filters inside the panel are costly; an opaque strip reads the same. */
+  background: var(--surface-base);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

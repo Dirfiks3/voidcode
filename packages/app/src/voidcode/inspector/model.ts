@@ -149,20 +149,25 @@ export function messageArtifacts(message: SessionMessageInfo): Artifact[] {
 
 /** Merges per-message artifacts in transcript order, keeping the same dedupe and recency window as a full parse. */
 export function combineArtifacts(parts: readonly (readonly Artifact[])[]): Artifact[] {
-  const artifacts: Artifact[] = []
   const seen = new Set<string>()
+  const blocks: Artifact[] = []
+  const files: Artifact[] = []
+  let count = 0
 
-  const add = (artifact: Artifact) => {
-    if (!artifact.content.trim() || seen.has(artifact.id)) return
-    seen.add(artifact.id)
-    artifacts.push(artifact)
+  for (const list of parts) {
+    for (const artifact of list) {
+      if (!artifact.content.trim() || seen.has(artifact.id)) continue
+      seen.add(artifact.id)
+      count += 1
+      if (artifact.path) files.push(artifact)
+      else blocks.push(artifact)
+    }
   }
 
-  // Code blocks precede files across the whole window, matching the order of the original single-pass scan.
-  for (const artifact of parts.flat()) if (!artifact.path) add(artifact)
-  for (const artifact of parts.flat()) if (artifact.path) add(artifact)
-
-  return artifacts.slice(-40).reverse()
+  const merged = blocks.concat(files)
+  const limited = count > 40 ? merged.slice(-40) : merged
+  limited.reverse()
+  return limited
 }
 
 /** Code and document blocks the agent produced, plus files it wrote during the session. */
@@ -237,22 +242,41 @@ export function combineDiffs(parts: readonly (readonly FileDiff[])[], before: re
   const byPath = new Map<string, FileDiff>()
   const known = new Map(before.map((diff) => [diff.path, diff]))
 
-  for (const entry of parts.flat()) {
-    const previous = byPath.get(entry.path)
-    const additions = (previous?.additions ?? 0) + entry.additions
-    const deletions = (previous?.deletions ?? 0) + entry.deletions
-    const patch = entry.patch || (previous?.patch ?? "")
-    const cached = known.get(entry.path)
-    // Keeping the previous object when nothing changed lets `For` reuse the rendered row instead of replacing it.
-    byPath.set(
-      entry.path,
-      cached && cached.additions === additions && cached.deletions === deletions && cached.patch === patch && cached.tool === entry.tool
-        ? cached
-        : { path: entry.path, additions, deletions, patch, tool: entry.tool },
-    )
+  for (const list of parts) {
+    for (const entry of list) {
+      const previous = byPath.get(entry.path)
+      const additions = (previous?.additions ?? 0) + entry.additions
+      const deletions = (previous?.deletions ?? 0) + entry.deletions
+      const patch = entry.patch || (previous?.patch ?? "")
+      const cached = known.get(entry.path)
+      // Keeping the previous object when nothing changed lets `For` reuse the rendered row instead of replacing it.
+      byPath.set(
+        entry.path,
+        cached &&
+          cached.additions === additions &&
+          cached.deletions === deletions &&
+          cached.patch === patch &&
+          cached.tool === entry.tool
+          ? cached
+          : { path: entry.path, additions, deletions, patch, tool: entry.tool },
+      )
+    }
   }
 
-  return [...byPath.values()].reverse()
+  const values = [...byPath.values()]
+  if (before.length === values.length) {
+    let same = true
+    for (let index = 0; index < values.length; index += 1) {
+      const next = values[values.length - 1 - index]
+      if (before[index] !== next) {
+        same = false
+        break
+      }
+    }
+    if (same) return before as FileDiff[]
+  }
+  values.reverse()
+  return values
 }
 
 /** Agent actions one message produced. */
@@ -304,7 +328,19 @@ export function parseAgentSteps(messages: readonly SessionMessageInfo[]): AgentS
 }
 
 export function combineSteps(parts: readonly (readonly AgentStep[])[]): AgentStep[] {
-  return parts.flat().slice(-12).reverse()
+  const total = parts.reduce((sum, list) => sum + list.length, 0)
+  if (total === 0) return []
+  const start = Math.max(0, total - 12)
+  const out: AgentStep[] = []
+  let index = 0
+  for (const list of parts) {
+    for (const step of list) {
+      if (index >= start) out.push(step)
+      index += 1
+    }
+  }
+  out.reverse()
+  return out
 }
 
 /** A nested tree built from the flat file paths the workspace reports. */
