@@ -247,7 +247,11 @@ function applyRoot(state: VoidcodePreferences) {
   // Old Celerons and other low-end machines cannot re-rasterize a blur or a looping animation on every frame. The
   // decorative effects follow the hardware so nobody has to find a setting before the app becomes usable.
   const hardware = globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined
-  const lowPower = (hardware?.hardwareConcurrency ?? 8) <= 4 || (hardware?.deviceMemory ?? 8) <= 4
+  const cores = hardware?.hardwareConcurrency ?? 8
+  const memory = hardware?.deviceMemory ?? 8
+  const forced = typeof localStorage !== "undefined" ? localStorage.getItem("voidcode.perf") : null
+  const lowPower =
+    forced === "low" || (forced !== "high" && (cores <= 4 || memory <= 4 || (cores <= 6 && memory <= 8)))
   root.dataset.voidcodePerf = lowPower ? "low" : "high"
 
   const amoled = state.surface === "amoled"

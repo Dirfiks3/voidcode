@@ -9,6 +9,11 @@ import { roots } from "#global-roots"
 import { Flock } from "./flock.js"
 import { makeGlobalNode } from "./effect/app-node.js"
 
+const chmodPrivate = async (directory: string) => {
+  if (process.platform === "win32") return
+  await fs.promises.chmod(directory, 0o700).catch(() => undefined)
+}
+
 const app = "opencode"
 const { data, cache, config, state, tmp } = roots(app)
 
@@ -63,13 +68,11 @@ export function make(input: Partial<Interface> = {}): Interface {
 const acquire = (input: Partial<Interface>) =>
   Effect.gen(function* () {
     const service = Service.of(make(input))
+    const dirs = [service.data, service.config, service.state, service.log, service.bin, service.repos, service.tmp]
     yield* Effect.promise(() =>
-      Promise.all(
-        [service.data, service.config, service.state, service.log, service.bin, service.repos, service.tmp].map(
-          (directory) => fs.promises.mkdir(directory, { recursive: true }),
-        ),
-      ),
+      Promise.all(dirs.map((directory) => fs.promises.mkdir(directory, { recursive: true, mode: 0o700 }))),
     )
+    yield* Effect.promise(() => Promise.all(dirs.map(chmodPrivate)))
     const canonicalTmp = yield* Effect.promise(() => fs.promises.realpath(service.tmp))
     return Service.of({ ...service, tmp: input.tmp ?? canonicalTmp })
   })

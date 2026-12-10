@@ -1175,3 +1175,24 @@
 :root[data-voidcode-perf="low"] [data-slot="collapsible-trigger"][aria-expanded="true"] [data-slot="collapsible-arrow-icon"] {
   transform: rotate(0deg) !important;
 }
+
+/* Very weak laptops: remove all remaining animation/transition/filter cost. This favors responsiveness over decoration. */
+:root[data-voidcode-perf="low"] *,
+:root[data-voidcode-perf="low"] *::before,
+:root[data-voidcode-perf="low"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+
+:root[data-voidcode-perf="low"] [data-voidcode-glass],
+:root[data-voidcode-perf="low"] .voidcode-glass-surface,
+:root[data-voidcode-perf="low"] .voidcode-glass-popover,
+:root[data-voidcode-perf="low"] .voidcode-effort-pill,
+:root[data-voidcode-perf="low"] .voidcode-inspector,
+:root[data-voidcode-perf="low"] .voidcode-inspector__tabs,
+:root[data-voidcode-perf="low"] [data-voidcode-column] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+}
