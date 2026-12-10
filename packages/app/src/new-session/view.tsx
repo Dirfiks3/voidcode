@@ -1,7 +1,7 @@
 import { Tooltip } from "@opencode/ui/tooltip"
 import { Icon } from "@opencode/ui/icon"
 import { Keybind } from "@opencode/ui/keybind"
-import { QuickActions, VoidLogo } from "@opencode/ui/voidcode"
+import { QuickActions } from "@opencode/ui/voidcode"
 import { useCommand } from "@/shell/commands/command"
 import { Match, Show, Switch, createComputed, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { createStore } from "solid-js/store"
@@ -83,10 +83,21 @@ export function NewSessionView(props: {
         <div class="absolute inset-x-0 top-[10%] bottom-0 flex justify-center overflow-y-auto px-6 pb-8">
           <div class={NEW_SESSION_CONTENT_WIDTH}>
             <div class="voidcode-fade-in mb-7 flex flex-col items-center gap-3">
-              <VoidLogo class="!size-20" />
-              <h1 class="voidcode-gradient-text m-0 text-[42px] font-[560] leading-[48px] tracking-[-0.03em]">
-                {language.t("voidcode.hero.title")}
-              </h1>
+              <pre
+                aria-label={language.t("voidcode.hero.title")}
+                class="m-0 max-w-full overflow-hidden select-none whitespace-pre font-mono text-[9px] leading-[1.15] tracking-[0] text-v2-text-text-strong sm:text-[10px]"
+              >{`██╗   ██╗ ██████╗ ██╗██████╗
+██║   ██║██╔═══██╗██║██╔══██╗
+██║   ██║██║   ██║██║██║  ██║
+╚██╗ ██╔╝██║   ██║██║██║  ██║
+ ╚████╔╝ ╚██████╔╝██║██████╔╝
+  ╚═══╝   ╚═════╝ ╚═╝╚═════╝
+  ██████╗ ██████╗ ██████╗ ███████╗
+ ██╔════╝██╔═══██╗██╔══██╗██╔════╝
+ ██║     ██║   ██║██║  ██║█████╗
+ ██║     ██║   ██║██║  ██║██╔══╝
+ ╚██████╗╚██████╔╝██████╔╝███████╗
+  ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝`}</pre>
               <p class="m-0 text-[13px] leading-[var(--line-height-base)] text-v2-text-text-muted">
                 {language.t("voidcode.hero.subtitle")}
               </p>
