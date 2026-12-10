@@ -82,10 +82,10 @@ export function NewSessionView(props: {
         />
         <div class="absolute inset-x-0 top-[10%] bottom-0 flex justify-center overflow-y-auto px-6 pb-8">
           <div class={NEW_SESSION_CONTENT_WIDTH}>
-            <div class="voidcode-fade-in mb-7 flex flex-col items-center gap-3">
+            <div class="voidcode-fade-in mb-8 flex flex-col items-center gap-4">
               <pre
                 aria-label={language.t("voidcode.hero.title")}
-                class="m-0 max-w-full overflow-hidden select-none whitespace-pre font-mono text-[9px] leading-[1.15] tracking-[0] text-v2-text-text-strong sm:text-[10px]"
+                class="m-0 max-w-full overflow-hidden select-none whitespace-pre font-mono text-[9px] leading-[1.15] tracking-[0] text-v2-text-text-muted sm:text-[10px]"
               >{`██╗   ██╗ ██████╗ ██╗██████╗
 ██║   ██║██╔═══██╗██║██╔══██╗
 ██║   ██║██║   ██║██║██║  ██║
@@ -98,7 +98,7 @@ export function NewSessionView(props: {
  ██║     ██║   ██║██║  ██║██╔══╝
  ╚██████╗╚██████╔╝██████╔╝███████╗
   ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝`}</pre>
-              <p class="m-0 text-[13px] leading-[var(--line-height-base)] text-v2-text-text-muted">
+              <p class="m-0 text-[12px] leading-[var(--line-height-base)] tracking-[0.01em] text-v2-text-text-faint">
                 {language.t("voidcode.hero.subtitle")}
               </p>
             </div>
